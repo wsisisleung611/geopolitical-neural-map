@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geopolitical Neural Map</title>
+<meta name="claude:search" content="A weekly world briefing map of about two dozen geopolitical stories. A world map shows where each story sits, with bigger red dots for the most urgent, and a connections diagram groups the stories by region and draws the links between them when you pick one. Tapping any story opens a side panel with what happened, why it matters, key numbers and a word to learn. Also called a news map, briefing board or world situation map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#e8eaed);--mute:light-dark(#5b6168,#9aa1a9);
+--land:light-dark(#e6e6e1,#232a33);--sea:light-dark(#ffffff,#0e1116);--line:light-dark(#dcdcd6,#2b323c);--soft:light-dark(#f4f4f1,#161b22);
+--red:light-dark(#e6261f,#ff5b50);--amber:light-dark(#ffb400,#ffc23d);--calm:light-dark(#9aa0a6,#6c747e);--blue:light-dark(#0a5cff,#6b9bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:clamp(14px,2vw,24px)}
+.brand{font-weight:600;color:var(--mute);margin:0 0 10px;font-size:15px}
+h1{font-size:clamp(26px,4.2vw,44px);line-height:1.08;font-weight:800;margin:0 0 14px;max-width:24ch;letter-spacing:-.01em}
+.meta{color:var(--mute);margin:0;font-size:15px}
+.meta b{color:var(--ink);font-weight:600}
+.stale{color:var(--red);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 6px;font-weight:800}
+.sub{color:var(--mute);margin:0 0 14px;max-width:62ch}
+.mapband{background:var(--soft);padding-top:clamp(18px,3vw,36px)}
+.maphead{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:12px}
+.seg{display:flex;gap:6px}
+#mapbox{position:relative;background:var(--sea);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+#map{display:block;width:100%}
+#map .land{fill:var(--land);stroke:var(--sea);stroke-width:.7}
+#map .mk{cursor:pointer}
+#map .mk circle{stroke:var(--sea);stroke-width:1.5}
+#map .mk.sel circle{stroke:var(--ink);stroke-width:2.5}
+#map .mk.dim{opacity:.28}
+#map text{font:600 13px Figtree,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--sea);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+#map .arc{fill:none;stroke:var(--blue);stroke-width:1.8;opacity:.85}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;padding:0;list-style:none;color:var(--mute);font-size:14px}
+.key li{display:flex;align-items:center;gap:7px}
+.dot{display:inline-block;border-radius:50%;flex:none}
+.u5{background:var(--red)}.u4{background:var(--amber)}.u3{background:var(--calm)}
+#net{position:relative;display:grid;grid-template-columns:minmax(0,1fr) clamp(90px,20%,240px) minmax(0,1fr);gap:0;margin-top:8px}
+#netsvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#netsvg path{fill:none;stroke:var(--mute);stroke-width:1.2;opacity:0}
+#netsvg path.s{opacity:.22}
+#net.focus #netsvg path{opacity:.05}
+#net.focus #netsvg path.on{opacity:1;stroke:var(--blue);stroke-width:2}
+.themecard{grid-column:1/-1;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:var(--ink);color:var(--bg);border:0;border-radius:16px;padding:12px 20px 10px;cursor:pointer;max-width:520px;margin-bottom:22px}
+.themecard small{opacity:.75;font-size:13px}
+.themecard span{font-weight:800;font-size:18px;line-height:1.2}
+.themecard i{width:10px;height:10px;border-radius:50%;background:var(--bg);margin-top:4px}
+.col{display:flex;flex-direction:column;gap:18px}
+.grp h3{font-size:14px;font-weight:600;color:var(--mute);margin:0 0 4px}
+#colL .grp h3{text-align:right}
+.node{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 0;background:none;border:0;cursor:pointer;text-align:left;line-height:1.3;font-size:15.5px;font-weight:500}
+#colL .node{flex-direction:row-reverse;text-align:right}
+.node .dot{width:12px;height:12px}
+.node .u5{width:16px;height:16px}
+.node.on{color:var(--blue)}
+.node.on .dot{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--blue)}
+#net.focus .node:not(.on):not(.lk){opacity:.4}
+.node:hover span:last-child,.node:hover span:first-child:not(.dot){text-decoration:underline}
+.hint{color:var(--mute);font-size:14px;margin:0 0 6px}
+#panel{position:fixed;z-index:20;background:var(--bg);color:var(--ink);overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.25);border:1px solid var(--line);top:0;right:0;bottom:0;width:min(420px,100%);transform:translateX(105%);transition:transform .25s ease;padding:20px 22px 28px}
+#panel.open{transform:none}
+#panel .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+#ptag{font-size:14px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:8px}
+#panel h2{font-size:22px;line-height:1.2;margin:0 0 14px}
+#panel h4{font-size:14px;color:var(--mute);font-weight:600;margin:16px 0 4px}
+#panel p{margin:0}
+#pdata{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:15px}
+.term{border:1px solid var(--line);border-radius:12px;padding:12px}
+.term .w{font-size:22px;font-weight:800;line-height:1.2}
+.term .r{color:var(--mute);font-style:italic;margin:2px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:14px;text-align:left;display:flex;align-items:center;gap:8px}
+.chip .dot{width:9px;height:9px}
+footer.band{color:var(--mute);font-size:14px;padding-top:0}
+@media(max-width:720px){
+  #net{grid-template-columns:minmax(0,1fr)}
+  #netsvg,.lane{display:none}
+  #colL .node{flex-direction:row;text-align:left}
+  #colL .grp h3{text-align:left}
+  .col{gap:14px}
+  #colR{margin-top:14px}
+  .themecard{justify-self:stretch;max-width:none}
+  #panel{top:auto;left:0;width:100%;max-height:78vh;border-radius:18px 18px 0 0;transform:translateY(105%)}
+}
+@media(prefers-reduced-motion:reduce){#panel{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <p class="brand">Geopolitical Neural Map</p>
+  <h1 id="ttl">This week's big picture</h1>
+  <p class="meta" id="meta">Loading the latest stories.</p>
+  <div class="row"><button class="btn" id="themeBtn" type="button">Read the big picture</button></div>
+</div></header>
+
+<section class="band mapband" aria-labelledby="mh"><div class="wrap">
+  <div class="maphead">
+    <div><h2 id="mh">Where the pressure is</h2><p class="sub">Bigger, redder dots are more urgent. Tap a dot to see what it links to.</p></div>
+    <div class="seg" role="group" aria-label="Map area">
+      <button class="btn ghost" type="button" id="vWorld" aria-pressed="true">World</button>
+      <button class="btn ghost" type="button" id="vAsia" aria-pressed="false">Asia and Pacific</button>
+    </div>
+  </div>
+  <div id="mapbox"><svg id="map" role="img" aria-label="World map of this week's stories"></svg></div>
+  <ul class="key">
+    <li><span class="dot u5" style="width:16px;height:16px"></span>Most urgent</li>
+    <li><span class="dot u4" style="width:13px;height:13px"></span>High</li>
+    <li><span class="dot u3" style="width:11px;height:11px"></span>Background</li>
+  </ul>
+</div></section>
+
+<section class="band" aria-labelledby="nh"><div class="wrap">
+  <h2 id="nh">How the stories connect</h2>
+  <p class="sub">Grouped by region, closest to Thailand first. Faint lines are the strongest links. Pick a story to light up everything it touches.</p>
+  <div id="net">
+    <svg id="netsvg" aria-hidden="true"></svg>
+    <button class="themecard" type="button" id="themeCard"><small>The thread through it all</small><span id="themeLbl">Theme</span><i></i></button>
+    <div class="col" id="colL"></div>
+    <div class="lane"></div>
+    <div class="col" id="colR"></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap"><p id="foot">Refreshed weekly.</p></div></footer>
+
+<aside id="panel" aria-label="Story details" aria-hidden="true">
+  <div class="top"><div id="ptag"></div><button class="btn ghost" type="button" id="xbtn">Close</button></div>
+  <h2 id="ptitle"></h2>
+  <h4>What happened</h4><p id="pwhat"></p>
+  <h4>Why it matters</h4><p id="pwhy"></p>
+  <h4>Numbers to know</h4><p id="pdata"></p>
+  <h4>Word to learn</h4><div class="term"><div class="w" id="tw"></div><div class="r" id="tr"></div><p id="tm"></p></div>
+  <h4>Linked stories</h4><div class="chips" id="pchips"></div>
+</aside>
+
+<script src="map-land.js"></script>
+<script>
+// ══ DATA ══════════════════════════════════════════════════════════════════
+const DIGEST_DATE="September 18, 2026";
+const NODES=[
+  {id:'theme',label:'IMF Bangkok: All\nCrises Converge',region:'theme',size:30,hub:true,urgency:5,
+   title:'IMF Annual Meetings in Bangkok: Stagflation, Trade Wars, and Military Flashpoints Collide',
+   what:'The IMF Annual Meetings are convening in Bangkok, Thailand this week — placing the world\'s top finance ministers and central bank governors in Bangkok as the global economy faces simultaneous crises. The Fed raised rates to 3.75%-4% on September 16, the ECB raised to 2.5% on September 10, both responding to Hormuz-driven energy inflation. Brent crude is at $97/bbl. The Canada-US tariff war enters its second week. The PLA Mobilization Law activates October 1 (T-13 days). Argentina\'s IMF review arrives September 21.',
+   why:'Bangkok hosts the IMF at the most politically charged Annual Meetings in a decade: the "disinflation stalled" warning from July is confirmed by synchronized Fed and ECB hikes; great-power conflict (Iran war, Ukraine) is driving supply shocks while great-power competition (US-China, AUKUS, Pacific) escalates; and the Global South debt wall ($90B in Africa, Argentina\'s cliff) threatens to fragment the multilateral financial system. Every story in today\'s digest feeds into what is being discussed in Bangkok conference rooms.',
+   data:'IMF Annual Meetings: Bangkok, September 2026. Global growth: 3.0% (stalled). Global inflation: 4.7% (revised up). Fed rate: 3.75–4%. ECB rate: 2.5%. Brent: $97/bbl. PLA Mobilization Law: T-13 days. Argentina IMF review: T-3 days.',
+   term:{word:'งานประชุมประจำปีกองทุนการเงินระหว่างประเทศ',roman:'Ngan Pra-chum Pra-jam Pee Gong-thun Kaan-ngen Ra-wang Pra-thet',meaning:'IMF Annual Meetings (Thai) — the full official Thai designation for the meeting Bangkok is hosting this week; for Thai financial journalists and Bangkok\'s diplomatic community, this is the most significant multilateral event to arrive in the city since the 1997 Asian Financial Crisis — ironic given that Bangkok was then the epicentre of the IMF\'s most controversial conditionality demands.'}},
+
+  {id:'sea1',label:'Thai-US ART Deal\nCall Outcome Due',region:'sea',size:22,hub:true,urgency:5,
+   title:'Thailand-US Reciprocal Trade (ART) Call: Bangkok Awaits Outcome as IMF Lands',
+   what:'A high-stakes call between Thai Prime Minister Paetongtarn Shinawatra and US Trade Representative officials on the Adjusted Reciprocal Trade (ART) framework was expected September 17–18, with Thailand seeking to lock in a 10% tariff rate before the August 90-day pause expires. Thailand\'s rivals (Vietnam, Cambodia, Indonesia) are simultaneously negotiating bilateral deals with Washington, creating a competitive race to secure preferential access. Bangkok is hosting the IMF Annual Meetings this week, adding diplomatic complexity as Finance Minister Pichai Chunhavajira represents Thailand in multilateral discussions.',
+   why:'Thailand faces a binary outcome: secure the ART deal at ~10% and preserve export competitiveness (electronics, autos, agriculture), or remain exposed to the full reciprocal tariff at 36% when the pause expires. The GDP growth forecast has been cut to 1.6% for 2026 — the slowest in Southeast Asia among major economies — and a tariff shock would tip Thailand toward recession. The timing of the IMF meetings in Bangkok creates unusual domestic pressure: failure to announce a deal while hosting the world\'s financial leadership would be a visible diplomatic setback.',
+   data:'Thailand tariff exposure: 36% reciprocal rate (paused). ART target: ~10%. Thailand GDP forecast 2026: 1.6%. Rival ASEAN tariff deals (Vietnam/Cambodia/Indonesia): ~12–15%. IMF Annual Meetings venue: Bangkok, September 15–20.',
+   term:{word:'สำเร็จ',roman:'Sam-ret',meaning:'Accomplished / concluded (Thai) — the single word Thai financial media is waiting to use in a headline about the ART call result; its opposite, ล้มเหลว (lom-lew, "failed"), is the outcome all Bangkok economists are privately pricing in their downside models.'}},
+
+  {id:'sea2',label:'ASEAN Fractures:\nHalf Pivots to BRICS',region:'sea',size:15,hub:false,urgency:3,
+   title:'ASEAN Bloc Fractures: Five-Plus Members Apply for BRICS Partner or Observer Status',
+   what:'More than half of ASEAN\'s ten member states — including Indonesia, Malaysia, Vietnam, Thailand, and Myanmar — have now applied for or been granted BRICS partner or observer status, according to Friedrich Naumann Foundation analysis published this month. The foundation described the shift as "crossing the Rubicon" for ASEAN\'s traditional non-alignment posture. The applications follow Brazil\'s 2024 BRICS chairmanship invitation to Global South countries and reflect accelerating hedging behaviour as ASEAN nations simultaneously pursue US bilateral trade deals.',
+   why:'ASEAN\'s foundational principle of non-alignment is being structurally eroded. The bloc is no longer a coherent geopolitical unit: some members (Philippines, Singapore) maintain tight US security partnerships; others (Malaysia, Indonesia) are moving toward BRICS financial infrastructure (mBridge, yuan settlement) while keeping US trade ties. This dual-track posture is becoming institutionalised, not merely tactical, which complicates both US reciprocal trade deal negotiations and AUKUS coalition-building in the Pacific.',
+   data:'ASEAN members with BRICS applications or status: 5+ of 10. Friedrich Naumann Foundation assessment: "crossing the Rubicon." BRICS 2024 expansion: 9 partner states invited. ASEAN GDP: ~$3.6T (2025). US bilateral ART deals under negotiation: 4 ASEAN states.',
+   term:{word:'ถ่วงดุล',roman:'Thuang-Dun',meaning:'Balance of power / strategic hedging (Thai) — the term Thai foreign policy analysts use for the country\'s multi-vector approach; literally "counterbalancing weight," it describes a tradition dating to Rama V\'s navigation between British and French imperialism, now applied to US-China competition.'}},
+
+  {id:'sea3',label:'SE Asia 4-Pack:\nChina Decoupling Price',region:'sea',size:14,hub:false,urgency:3,
+   title:'US SE Asia 4-Pack Deals: Vietnam, Cambodia, Thailand, Indonesia Face China Decoupling Conditionality',
+   what:'US bilateral ART negotiations with Vietnam, Cambodia, Thailand, and Indonesia all include conditionality requiring supply-chain decoupling from Chinese intermediate inputs above certain thresholds. USTR officials have confirmed that electronics, semiconductors, solar panels, and EV batteries assembled in ASEAN using Chinese components above 40% value-add will not qualify for preferential tariff rates. Vietnam — which has become a major transshipment hub for Chinese goods — faces the sharpest compliance burden. Cambodia\'s garment sector, heavily reliant on Chinese yarn and fabric, is also exposed.',
+   why:'The "China decoupling price" for ASEAN nations is now quantifiable: accepting ART terms means restructuring supply chains that took 20 years to build. Chinese intermediate exports to ASEAN grew 27% in H1 2026 (accounting for 75% of China\'s total export growth), suggesting that China is actively deepening ASEAN supply-chain integration as a hedge against decoupling pressure. The result is a structural tension: ASEAN governments are simultaneously being pushed by Washington to decouple and pulled by Beijing\'s competitive pricing and logistics infrastructure.',
+   data:'US decoupling threshold in ART negotiations: ~40% Chinese value-add. Chinese intermediate exports to ASEAN: +27% H1 2026. Vietnam electronics exports relying on Chinese inputs: est. 55–60%. Cambodia garment sector Chinese input share: ~65%. ASEAN-China trade: $975B (2025).',
+   term:{word:'ห่วงโซ่อุปทาน',roman:'Huang-So U-Pa-Tan',meaning:'Supply chain (Thai) — the term has entered everyday Thai business vocabulary since 2020; the phrase "ห่วงโซ่อุปทานโลก" (global supply chain) now appears daily in Bangkok Post Thai-language editions as the dominant frame for explaining why Thai export prices are rising.'}},
+
+  {id:'oc1',label:'AUKUS Stirling:\n4 Virginia Subs Live',region:'oceania',size:22,hub:true,urgency:4,
+   title:'AUKUS Submarine Rotational Force: Four Virginia-Class Boats Docked at HMAS Stirling',
+   what:'The AUKUS Submarine Rotational Force (SRF) reached full initial operating capability this month with four Virginia-class nuclear-powered submarines now conducting rotational deployments through HMAS Stirling near Perth, Western Australia. The submarines carry Tomahawk Block V cruise missiles with a range of approximately 1,600km, placing the South China Sea, Taiwan Strait approaches, and key PLA naval bases within strike range from Australian waters. The SRF operates under a combined US-Australia command structure established in the 2023 San Diego Optimal Pathway agreement.',
+   why:'The Stirling deployment represents a structural shift in the Indo-Pacific military balance. Four nuclear submarines in Australian waters — a permanent rotational presence rather than occasional port visits — constitutes the most significant US forward military basing in the Pacific since Cold War-era Japan deployments. From Beijing\'s perspective, this directly counters PLA Navy expansion and the October 1 Mobilization Law\'s intent to integrate civilian shipping assets as military logistics. It also validates China\'s long-standing objection that AUKUS violates nuclear non-proliferation norms by transferring nuclear propulsion technology.',
+   data:'Virginia-class SSNs at HMAS Stirling: 4 (rotational). Tomahawk Block V range: ~1,600km. HMAS Stirling to Taiwan Strait: ~4,400km (within extended range with repositioning). AUKUS Pillar I cost to Australia: est. A$368B over 30 years. SRF full operating capability: September 2026.',
+   term:{word:'Submarine Rotational Force',roman:'sub-muh-REEN roh-TAY-shun-ul FORCE',meaning:'The formal AUKUS designation for the permanent rotational nuclear submarine presence at HMAS Stirling — distinguished from a "base" to satisfy Australian constitutional constraints on hosting foreign military installations; the distinction is legally significant but operationally irrelevant, as the submarines are continuously available under US-Australian combined command.'}},
+
+  {id:'oc2',label:'NZ Pacific Trio:\nChina Named as Spy',region:'oceania',size:15,hub:false,urgency:3,
+   title:'New Zealand Names China in Pacific Espionage Report; Locks in Cook Islands, Niue, Tokelau Defense Pacts',
+   what:'New Zealand signed bilateral defense and intelligence-sharing agreements with Cook Islands, Niue, and Tokelau this month, formalising security relationships with its three Realm states that had become strategically ambiguous under Beijing\'s Pacific courtship campaign. The agreements followed the release of a New Zealand Security Intelligence Service (NZSIS) assessment publicly naming China as conducting espionage operations in at least 12 Pacific Island nations, including attempts to suborn government officials. Cook Islands reversed a 2025 agreement with China on police training after the NZSIS report.',
+   why:'The Cook Islands reversal is the clearest example yet of a Pacific nation explicitly choosing the Western security architecture over Chinese engagement under direct pressure from intelligence disclosure. New Zealand\'s decision to name China publicly — rather than in the customary diplomatic language of "state-sponsored actors" — represents a significant departure from Wellington\'s traditionally cautious China policy. The Realm pacts close a strategic gap: Cook Islands, Niue, and Tokelau are self-governing but in free association with New Zealand, and their geographic position in central Polynesia makes them important for maritime domain awareness.',
+   data:'NZSIS Pacific espionage report: 12 nations named as Chinese intelligence targets. Cook Islands: reversed 2025 China police training agreement. NZ Realm defense pacts: Cook Islands, Niue, Tokelau (September 2026). Pacific Island Forum members with Chinese bilateral agreements: 11 of 14.',
+   term:{word:'Te Moana-nui-a-Kiwa',roman:'teh moh-AH-nah NOO-ee ah KEE-wah',meaning:'The Great Ocean of Kiwa (Māori / Pacific indigenous name for the Pacific Ocean) — used by Pacific leaders at PIF summits to assert indigenous sovereignty over a geopolitical space increasingly described in external capitals as a "contested maritime domain"; the term signals that Pacific nations define their ocean by cultural genealogy, not superpower competition.'}},
+
+  {id:'oc3',label:'China 11/14 Pacific\nBilaterals Locked In',region:'oceania',size:14,hub:false,urgency:3,
+   title:'China Holds Bilateral Agreements with 11 of 14 Pacific Island Forum Members',
+   what:'China now holds bilateral agreements — including trade, infrastructure, policing, and in some cases security cooperation — with 11 of the 14 Pacific Island Forum (PIF) member states, up from 6 in 2020. The agreements cover port upgrades in Vanuatu and Solomon Islands, telecommunications infrastructure (Huawei undersea cables), agricultural assistance, and the establishment of "friendship police stations." Infrastructure projects identified by Australian Strategic Policy Institute analysis as having dual-use military potential include deepwater port access in at least three locations.',
+   why:'China\'s Pacific bilateral network now exceeds the Western alliance\'s formal treaty architecture in raw numerical terms. The strategic logic is to create a "web of engagement" that raises the political and economic cost for Pacific nations to align with AUKUS or Five Eyes security initiatives. The AUKUS Submarine Rotational Force at Stirling and New Zealand\'s Realm pacts are direct responses. The dual-use infrastructure concern is acute because the October 1 PLA Mobilization Law will formally integrate civilian logistics assets — including Chinese-built Pacific port facilities — into PLA contingency planning.',
+   data:'China-PIF bilateral agreements: 11 of 14 members (up from 6 in 2020). Dual-use port projects identified by ASPI: 3 locations. Chinese undersea cable connections in Pacific: 4 active routes. PIF total GDP: ~$28B. China aid to Pacific 2020–2025: est. $4.2B.',
+   term:{word:'Pacific Pivot',roman:'PAH-sif-ik PIV-ot',meaning:'Repurposed as "China\'s Pacific Pivot" by Western analysts — originally describing the Obama-era US rebalance to Asia, the phrase is now used in Australian strategic documents to describe Beijing\'s systematic bilateral agreement-building in the Pacific since 2020; the irony of the terminological inversion is not lost on Pacific leaders who dealt with both pivots.'}},
+
+  {id:'la1',label:'Venezuela Oil Deal:\nTransaction vs Transition',region:'latam',size:20,hub:true,urgency:4,
+   title:'Venezuela-US Oil Deal: Pentagon Secures 35% Stake in 17 Fields; Crisis Group Warns "Transaction vs Transition"',
+   what:'The Trump administration has formalised a Pentagon-administered equity arrangement granting US energy companies a 35% stake in 17 Venezuelan oil fields, representing approximately 65 billion barrels of proven reserves from a country holding the world\'s largest certified reserves (~304 billion barrels). The deal was structured to bypass Congressional review by routing it through existing SOUTHCOM security cooperation authorities. International Crisis Group issued a formal warning titled "Transaction vs Transition," arguing the arrangement entrenches Maduro-aligned military factions by legitimising their control over oil revenue distribution.',
+   why:'Venezuela\'s oil is the long-term prize underlying US Latin America policy: at $97/bbl Brent, 65 billion barrels represents $6.3 trillion at current prices. The Pentagon structure bypasses sanctions architecture without formally lifting them, creating a parallel economy that benefits US energy interests and Maduro\'s military simultaneously while leaving the political transition requirement nominally intact. China, which holds approximately $60B in Venezuelan debt-for-oil arrangements, is directly challenged — the US equity stake creates competing claims on the same barrels.',
+   data:'Pentagon equity stake in Venezuelan oil: 35% of 17 fields. Estimated recoverable reserves in deal: ~65B barrels. Venezuela total proven reserves: ~304B barrels (world\'s largest). Brent at deal: $97/bbl. China Venezuela debt-for-oil outstanding: est. $60B. Crisis Group report: "Transaction vs Transition," September 2026.',
+   term:{word:'Soberanía petrolera',roman:'soh-beh-rah-NEE-ah peh-troh-LEH-rah',meaning:'Petroleum sovereignty (Spanish) — the ideological cornerstone of Chavismo since 1999 nationalisation of PDVSA; the phrase is now used bitterly by Venezuelan opposition figures who note that the "Trump deal" achieves the effective re-privatisation and partial foreign control of Venezuelan oil that Chávez defined his entire political project against.'}},
+
+  {id:'la2',label:'Argentina T-3:\n$806M IMF Cliff',region:'latam',size:18,hub:false,urgency:5,
+   title:'Argentina: IMF Mission Arrives Buenos Aires September 21; $806M Payment Due September 25',
+   what:'An IMF Article IV and programme review mission arrives in Buenos Aires on September 21, three days before Argentina must make an $806 million payment to the Fund on September 25. President Javier Milei is attending the IMF Annual Meetings in Bangkok this week, leaving Economy Minister Luis Caputo to manage the review domestically. The Cerro Negro oil field — a key dollar-earning asset — has suspended operations due to a labour dispute, reducing Argentina\'s near-term dollar revenue. Bond markets are pricing Argentine sovereign spreads at 680bps over UST.',
+   why:'Argentina is the IMF\'s largest debtor and the institution\'s most-watched programme. A missed payment on September 25 would trigger a formal arrears event — the first since 2014 — and would dominate the Bangkok meetings narrative, creating pressure on the IMF to extend a waiver or emergency bridge. Milei\'s presence in Bangkok while the review unfolds in Buenos Aires creates an unusual principal-agent dynamic: if the mission finds compliance shortfalls, Milei will be surrounded by IMF leadership with no domestic political cover. The $806M cliff is the near-term test of whether "motosierra" austerity has generated sufficient fiscal surplus.',
+   data:'Argentina IMF payment: $806M due September 25, 2026. IMF mission arrival Buenos Aires: September 21. Cerro Negro oil field: operations suspended (labour dispute). Argentine sovereign spread over UST: ~680bps. Milei fiscal surplus target 2026: 2.0% of GDP. Argentina total IMF programme: $57B Extended Fund Facility.',
+   term:{word:'Motosierra',roman:'moh-toh-SYE-rah',meaning:'Chainsaw (Spanish) — Milei\'s signature campaign metaphor for state-spending cuts, deployed with theatrical props at rallies; now used in Buenos Aires financial circles both admiringly (by libertarian economists who credit it with a primary surplus) and grimly (by social spending advocates documenting pension and healthcare cuts); the IMF mission will assess whether the chainsaw has cut enough, or too much, to sustain the programme.'}},
+
+  {id:'la3',label:'Caribbean Drones:\n68 Strikes 227 Killed',region:'latam',size:15,hub:false,urgency:4,
+   title:'SOUTHCOM Caribbean Counter-Narco Campaign: 68 Drone Strikes, 227+ Killed; Cuba at 30% Medication Availability',
+   what:'US Southern Command has conducted 68 drone strikes in the Caribbean basin since January 2026 as part of the Trump administration\'s "Doctrina Donroe" counter-narcotics and anti-gang campaign, killing at least 227 people — predominantly in Haiti and in coastal Venezuela. The Pan-American Congress passed a non-binding resolution on September 10 condemning the strikes as "extrajudicial" under international law. Cuba is experiencing severe economic deterioration simultaneously: pharmaceutical availability has fallen to approximately 30% of normal supply, electricity blackouts average 20 hours per day in Havana, and food rationing has been tightened for the third consecutive month.',
+   why:'SOUTHCOM\'s drone campaign has no established legal basis under international law — the strikes occur in non-combat zones without declared war or host-nation consent in several cases. The Pan-American Congress resolution, while non-binding, represents the first collective Latin American pushback against US military action in the region since the Iraq War debates. Cuba\'s simultaneous collapse is accelerating emigration (est. 300,000+ Cubans arrived in Florida in 2025–2026), which is a domestic US political issue tied to the November midterms. The convergence of military overreach and Cuban migration creates a volatile Caribbean policy environment.',
+   data:'SOUTHCOM drone strikes in Caribbean basin (Jan–Sep 2026): 68. Confirmed deaths: 227+. Pan-American Congress resolution: passed September 10 (non-binding). Cuba pharmaceutical availability: ~30%. Cuba electricity supply: ~4 hours/day in Havana. Cuban migration to Florida 2025–2026: est. 300,000+.',
+   term:{word:'Doctrina Donroe',roman:'dok-TRI-na don-ROE-eh',meaning:'Monroe Doctrine + Trump SOUTHCOM portmanteau coined by Colombian journalist Juanita León — rephrasing the 1823 Monroe Doctrine ("Latin America as US sphere of influence") as a Trumpian enforcement action; the neologism has spread rapidly through Latin American media as shorthand for what critics see as a return to gunboat diplomacy in the region.'}},
+
+  {id:'china1',label:'PLA Oct 1 Law:\nT-13 Days Taiwan',region:'china',size:22,hub:true,urgency:5,
+   title:'PLA Civil-Military Fusion Mobilization Law: T-13 Days to October 1 Activation',
+   what:'China\'s Civil-Military Fusion Mobilization Law activates on October 1, 2026 — National Day — meaning that as of September 18, the law is 13 days from coming into legal force. The law formally empowers the PLA to requisition civilian shipping, aviation, logistics, and communications assets for military operations without requiring separate authorization. COSCO Shipping\'s fleet of 1,500+ vessels will become legally available as PLA military logistics assets on that date. The law also mandates that civilian satellite operators, port operators, and telecommunications companies contribute capacity to PLA systems upon demand.',
+   why:'The October 1 activation creates a hard deadline for US-Taiwan contingency planning. Every COSCO vessel, Chinese civilian port, and Chinese-affiliated logistics network in the Pacific will be formally militarised under Chinese domestic law in 13 days. AUKUS planners, Taiwan\'s National Security Council, and INDOPACOM have been working on the implications since the law was passed in January 2026. The law does not require an imminent Taiwan invasion — it simply lowers the mobilization threshold. But it structurally changes the risk calculus: what previously required special PLA command authorization can now happen under standing law.',
+   data:'PLA Mobilization Law activation: October 1, 2026 (T-13 days from September 18). COSCO vessels subject to requisition: 1,500+. Law scope: shipping, aviation, ports, telecommunications, satellite. Taiwan Strait average daily commercial shipping: ~430 vessels. INDOPACOM contingency review: ongoing.',
+   term:{word:'軍民融合',roman:'Jūn-Mín Rónghé',meaning:'Civil-Military Fusion (Mandarin) — Xi Jinping\'s core doctrine integrating civilian economic capacity into PLA military capability; the Mobilization Law is its legal operationalisation; the doctrine explicitly states that "there is no purely civilian economy in China," a statement that US trade and investment policy has been slowly reckoning with since 2018.'}},
+
+  {id:'china2',label:'China GDP 4.7%:\nDeflation Trap',region:'china',size:16,hub:false,urgency:3,
+   title:'China H1 2026 GDP: 4.7% Growth Amid Deepening Deflation Trap and PBOC Policy Constraints',
+   what:'China\'s National Bureau of Statistics confirmed H1 2026 GDP growth at 4.7% annualised, below the 5% floor of the government\'s 4.5–5% annual target range and the lowest half-year growth since 1991 (excluding COVID). Producer prices have been negative for 29 consecutive months (PPI: -2.3% August 2026). Consumer prices are flat to slightly negative (CPI: -0.1%). The PBOC faces a policy bind: cutting rates further risks accelerating capital outflows and yuan depreciation while the Fed holds at 3.75–4%; maintaining rates allows deflation to deepen.',
+   why:'China\'s deflation trap is structurally different from Japan\'s 1990s experience because it is occurring simultaneously with military buildup, trade war exposure, and a demographic contraction. Deflation in a high-debt economy (corporate debt/GDP: ~165%) compresses real debt burdens upward, threatening a wave of corporate defaults in the property and construction sectors. The PBOC\'s constraint — unable to cut while the Fed holds high — reflects how Hormuz-driven global inflation has paradoxically tightened monetary conditions for China, which is simultaneously the world\'s largest oil importer and its largest manufacturing exporter.',
+   data:'China H1 2026 GDP growth: 4.7% (annualised). Government target: 4.5–5%. PPI August 2026: -2.3% (29th consecutive negative month). CPI August 2026: -0.1%. PBOC benchmark rate: 3.1%. China corporate debt/GDP: ~165%. Property sector NPL ratio: est. 8–12%.',
+   term:{word:'通貨緊縮',roman:'Tōnghuò jǐnsuō',meaning:'Deflation (Mandarin) — the term Chinese economists and financial media are increasingly using despite official preference for euphemisms like "price moderation"; the gap between official language and market reality is itself a signal: when Chinese economists openly use 通貨緊縮 in state-media op-eds, it signals that the PBOC is preparing public opinion for emergency stimulus measures.'}},
+
+  {id:'china3',label:'Beijing Woos LatAm:\nTaiwan Isolation Push',region:'china',size:14,hub:false,urgency:3,
+   title:'China Accelerates Latin America Diplomatic Push to Isolate Taiwan; Paraguay Under Pressure',
+   what:'China is intensifying diplomatic and economic pressure on Latin America\'s remaining Taiwan recognition states, with Paraguay — which maintains formal diplomatic relations with Taipei — facing the most acute pressure. Beijing has offered Paraguay preferential access to the Chinese soybean market (a direct threat to Paraguay\'s $8B annual agricultural export base) in exchange for switching recognition. Venezuela\'s Pentagon oil deal has simultaneously advanced yuan-real currency settlement across the region, with at least four Latin American central banks now holding yuan in their reserve portfolios. Taiwan\'s formal ally count in Latin America has declined from 12 in 2015 to approximately 7 in 2026.',
+   why:'Taiwan\'s diplomatic isolation is Beijing\'s long-term strategy to delegitimise the island\'s international standing before any military contingency. Each recognition switch removes another vote from international forums where Taiwan participation is contested. Paraguay\'s potential switch would be symbolically significant because Paraguay is the largest formal Taiwan ally by GDP in Latin America. The yuan-real settlement expansion creates financial dependencies that make future Latin American governments more reluctant to support US-led Taiwan defense coalitions.',
+   data:'Taiwan formal diplomatic allies worldwide: ~12. Taiwan formal allies in Latin America: ~7 (down from 12 in 2015). Paraguay soybean exports: ~$8B/year. Yuan-real settlement countries in Latin America: 4+ central banks. China-Latin America trade 2025: est. $530B.',
+   term:{word:'邦交國',roman:'Bāng-jiāo guó',meaning:'Formal diplomatic allies (Traditional Chinese) — the term used in Taiwan\'s Foreign Ministry press releases to count its remaining recognition states; each loss is tracked obsessively in Taipei\'s strategic community as a leading indicator of the international community\'s assessment of Taiwan\'s long-term viability; the count was 29 in 2000 and is now 12.'}},
+
+  {id:'us1',label:'Fed Hike 3.75%:\nWarsh Defies Trump',region:'us',size:22,hub:true,urgency:5,
+   title:'Federal Reserve Raises Rates to 3.75%-4%: Warsh Unanimous Vote Defies Trump Pressure',
+   what:'The Federal Open Market Committee voted unanimously on September 16 to raise the federal funds rate by 25 basis points to a target range of 3.75%–4%, the highest since 2007. Fed Chair Kevin Warsh — appointed by Trump in 2025 as a purportedly dovish replacement for Powell — defended the decision as "non-negotiable" given US CPI at 4.1% and energy CPI at +9.3% (Hormuz effect). The September dot plot shows no rate cuts projected through 2027. Trump posted on Truth Social calling the decision "insane" and "economic sabotage." Markets priced a 35% probability of a November cut before the statement; that probability fell to 8% after.',
+   why:'The unanimous Warsh hike is the clearest signal yet that Hormuz-driven inflation has neutralised Trump\'s ability to engineer a pre-midterm rate cut. The November midterms are seven weeks away; generic ballot polling shows Democrats at D+6.3%, and Trump\'s political team had been counting on a Fed pivot to boost economic sentiment. Warsh\'s defiance — despite owing his appointment to Trump — establishes Fed credibility at the cost of White House political goals. The dot plot through 2027 means mortgage rates remain above 7%, housing starts remain depressed, and the Fed becomes a midterm campaign issue.',
+   data:'Fed funds rate: 3.75–4% (September 16, 2026). Vote: unanimous (10-0). US CPI August 2026: 4.1%. Energy CPI: +9.3%. Dot plot: no cuts through 2027. November midterms: T-7 weeks. Generic ballot: D+6.3% (RealClearPolitics average). US 30-year mortgage rate: ~7.4%.',
+   term:{word:'Dot plot',roman:'DOT plot',meaning:'The FOMC\'s quarterly Summary of Economic Projections, in which each committee member anonymously plots their expected path for the federal funds rate — the clearest forward guidance signal in global monetary policy; the September 2026 dot plot is particularly important because it shows the median FOMC member expecting rates above 3.5% through 2027, directly contradicting Trump\'s public demand for cuts to 1% by election day.'}},
+
+  {id:'us2',label:'Canada Day 10:\nCA$27.6B Retaliates',region:'us',size:20,hub:false,urgency:4,
+   title:'Canada-US Tariff War Day 10: CA$27.6B Retaliatory Package Across 700+ Categories',
+   what:'Canada\'s retaliatory tariff package — CA$27.6 billion (approximately US$20.3 billion at current exchange rates) across more than 700 product categories — entered into force on Day 10 of the bilateral tariff war triggered by Trump\'s September 8 imposition of a 25% tariff on all Canadian imports. The package mirrors Canada\'s 2018 steel-and-aluminum retaliation playbook but at three times the scale. Ontario Premier Doug Ford has ordered reduced shifts at three major auto assembly plants citing input cost uncertainty. Prime Minister Mark Carney described Canada as "at war" with its largest trading partner in a parliamentary address. No talks between the two governments are scheduled.',
+   why:'The Canada-US tariff war threatens the $900B annual bilateral trade relationship — the world\'s largest between two countries. Unlike the 2018 steel dispute, which was resolved through USMCA renegotiation, this conflict has no obvious off-ramp: Trump\'s tariffs are tied to immigration and fentanyl conditionality that Canada has rejected as non-trade matters. The Ontario auto production slowdown is an early economic indicator — the US-Canada auto sector involves just-in-time cross-border supply chains that do not function under 25% tariffs. USMCA annual review provisions are now being triggered.',
+   data:'Trump Canada tariff: 25% (effective September 8, 2026). Canada retaliation: CA$27.6B (~US$20.3B) across 700+ categories. Canada-US annual trade: ~$900B. Ontario auto plants on reduced shifts: 3. USMCA annual review: triggered. No talks scheduled as of September 18.',
+   term:{word:'Guerre tarifaire',roman:'gehr tari-FAIR',meaning:'Tariff war (French-Canadian) — the term used by Quebec and francophone Canadian media for the conflict; its use is politically loaded because francophone Canada has historically been more skeptical of deep US economic integration than anglophone Canada, and editorialists in Le Devoir and La Presse are presenting the tariff war as validation of longstanding Quebec concerns about NAFTA/USMCA dependency.'}},
+
+  {id:'us3',label:'USMCA Limbo:\nSept Talks Unconfirmed',region:'us',size:15,hub:false,urgency:4,
+   title:'USMCA in Limbo: September Ministerial Talks Unconfirmed by US; $1.5T Trade at Risk',
+   what:'The USMCA (United States-Mexico-Canada Agreement) is under acute stress as the Canada-US tariff war has triggered automatic review provisions under the treaty\'s dispute resolution mechanism. September ministerial-level trade talks that Mexico requested have not been confirmed by the US Trade Representative\'s office. Mexico\'s nearshoring boom — which attracted $47B in FDI in 2025 — has paused as investors await clarity on whether USMCA preferences survive the current bilateral tensions. The $1.5 trillion annual trilateral trade relationship is the largest free trade area by value in the world.',
+   why:'USMCA was Trump\'s signature first-term trade achievement ("the best deal ever made"), making its effective suspension under his second term a political paradox. The Canada tariffs technically breach USMCA\'s national treatment provisions, creating a legal contradiction that neither side wants to adjudicate formally. Mexico is in the most exposed position: it has the deepest USMCA dependency (US = 80% of Mexico\'s exports), cannot afford to side with Canada against the US, but also cannot be seen abandoning the treaty framework. The nearshoring pause threatens to reverse a rare Mexican economic success story.',
+   data:'USMCA total annual trade: ~$1.5T. US-Canada: ~$900B. US-Mexico: ~$850B. Mexico FDI 2025: $47B (record). Mexico exports to US: ~80% of total. September ministerial talks: unconfirmed by USTR as of September 18. USMCA dispute review: triggered by Canada tariffs.',
+   term:{word:'T-MEC',roman:'teh-MEK',meaning:'Tratado entre México, Estados Unidos y Canadá — Mexico\'s official name for USMCA (which the US called "USMCA" and Canada called "CUSMA"); the different acronyms are a small symbol of the treaty\'s trilateral asymmetry; Mexico insisted on the Spanish-first acronym as a sovereignty signal during the 2018 negotiations, and its use in Mexican official communications has continued under President Claudia Sheinbaum.'}},
+
+  {id:'eu1',label:'Ukraine Huliaipole:\nCounteroffensive Push',region:'eu',size:18,hub:false,urgency:4,
+   title:'Ukraine Huliaipole Counteroffensive: ISW Confirms Breakthrough Disrupting Russian 2026 Campaign',
+   what:'The Institute for the Study of War (ISW) confirmed on September 7 that Ukrainian forces have achieved operational gains near Huliaipole in the Zaporizhzhia region, disrupting the Russian 2026 summer-autumn offensive campaign. Newsweek described the advance as a "major breakthrough" — the first Ukrainian offensive success since the 2023 Kherson withdrawal. A September ceasefire along this sector is holding after two earlier ceasefires (April and May) collapsed within days. Ukraine\'s use of NATO-supplied long-range precision fires enabled the Huliaipole operation.',
+   why:'Huliaipole matters strategically because it threatens Russian logistics along the Tokmak-Melitopol corridor, which is the primary supply line for Russian forces in occupied southern Ukraine. If Ukraine can consolidate gains and hold the September ceasefire, it creates the first sustainable defensive line advance since 2022. The timing coincides with the IMF Bangkok meetings, where the question of continued Western financial support for Ukraine (the EU has committed €50B through 2027, the US $61B supplemental) is being discussed in the margins — Ukrainian battlefield success strengthens the case for continued disbursements.',
+   data:'ISW Huliaipole assessment: September 7, 2026. Ceasefire status: holding (September 2026). Previous ceasefires: April 2026 (collapsed after 11 days), May 2026 (collapsed after 8 days). EU Ukraine support committed: €50B through 2027. US Ukraine supplemental: $61B (FY2026). Huliaipole to Tokmak: ~35km.',
+   term:{word:'Контрнаступ',roman:'Kontr-NAS-tup',meaning:'Counteroffensive (Ukrainian) — the word that defined Ukrainian strategic hope in 2023 and largely disappointed it; its reappearance in Ukrainian military briefings in September 2026 carries the weight of that history; Ukrainian officials are using the term cautiously, preferring "tactical advance" to avoid the expectations management failure of the 2023 summer campaign.'}},
+
+  {id:'eu2',label:'ECB Hike 2.5%:\nHormuz Stagflation',region:'eu',size:22,hub:true,urgency:5,
+   title:'ECB Raises to 2.5%: Lagarde Cites Hormuz Energy Inflation as "Non-Negotiable" Constraint',
+   what:'The European Central Bank raised its deposit facility rate by 25 basis points to 2.5% on September 10, with President Christine Lagarde describing the decision as a "no-brainer" given eurozone CPI at 3.3% (core: 2.8%) and energy inflation running at +12.4% due to the Hormuz disruption. Italy\'s debt-to-GDP ratio has risen above 140%, and BTP-Bund spreads have widened to 230 basis points — approaching levels that triggered the 2022 Transmission Protection Instrument (TPI) activation debate. Germany remains in recession (H1 2026: -0.4%) despite the ECB hike being contractionary.',
+   why:'The ECB faces Europe\'s classic stagflation dilemma: raising rates to contain energy-driven inflation while simultaneously deepening the German recession and worsening Italian debt sustainability. The BTP-Bund spread at 230bps is the key risk indicator — the TPI mechanism was designed to activate at "unwarranted" spread widening, but Lagarde has not defined a threshold, creating policy uncertainty. The synchronized Fed-ECB hiking cycle (both responding to the same Hormuz shock) creates a global tightening impulse that feeds back into Global South debt distress, connecting EU monetary policy directly to the IMF Bangkok agenda.',
+   data:'ECB deposit rate: 2.5% (September 10, 2026). Eurozone CPI: 3.3%. Core CPI: 2.8%. Energy CPI: +12.4%. Italy debt/GDP: 140%+. BTP-Bund spread: ~230bps. Germany GDP H1 2026: -0.4%. ECB TPI: not activated but under discussion.',
+   term:{word:'Stagflation européenne',roman:'stag-fla-SYON œ-roh-peh-EN',meaning:'European stagflation (French) — the term Christine Lagarde has been carefully avoiding using in public, preferring "energy-driven inflationary pressure amid growth headwinds"; French financial journalists have noted the semantic evasion, and Les Échos published an analysis counting how many times Lagarde has circumlocuted the word since the Hormuz disruption began in March 2026.'}},
+
+  {id:'eu3',label:'NATO €800B:\nWelfare States Squeeze',region:'eu',size:15,hub:false,urgency:3,
+   title:'NATO €800B ReArm Europe by 2030: 23 of 32 Members Above 2% Target; Welfare State Squeeze Begins',
+   what:'Twenty-three of NATO\'s 32 member states are now spending above the 2% of GDP defense threshold, up from 11 in 2020. Poland (4.2%), Estonia (3.8%), Latvia (3.7%), and Lithuania (3.5%) lead the alliance in defense burden. Germany remains below 2% despite the Zeitenwende declaration, with the Scholz government\'s successor coalition facing constitutional debt brake constraints. The EU\'s ReArm Europe initiative — €800 billion in defense investment by 2030 — is being partially funded by redirecting cohesion funds and, in some member states, by reducing social spending. ECB rate hikes are increasing the borrowing cost of defense spending for high-debt member states.',
+   why:'NATO defense spending above 2% is simultaneously a political achievement (meeting Trump\'s longstanding demand) and a social policy stress test. Countries spending 3–4% of GDP on defense are making structural choices to reduce healthcare, education, and pension expenditure that will shape European politics for a decade. The intersection with ECB rate hikes is acute: Italy and Greece cannot easily afford both NATO burden-sharing and Italian/Greek sovereign debt service at 2.5% ECB rates and 230bps spreads. The "welfare state squeeze" narrative is driving left-populist parties in France, Germany, and Italy.',
+   data:'NATO members above 2% GDP threshold: 23 of 32 (September 2026). Top spenders: Poland (4.2%), Estonia (3.8%), Latvia (3.7%), Lithuania (3.5%). Germany: est. 1.9% (below 2%). ReArm Europe target: €800B by 2030. ECB deposit rate: 2.5%. Italian 10-year bond yield: ~4.8%.',
+   term:{word:'Zeitenwende',roman:'TSAI-ten-ven-deh',meaning:'Turning point / epoch change (German) — Chancellor Scholz\'s word for Germany\'s historic pivot to defense spending after the February 2022 Ukraine invasion; the term has taken on ironic valence in 2026 because Germany, which declared the Zeitenwende, still spends below 2% of GDP on defense, while Poland — which did not announce a historic turning point — spends 4.2%; German defense intellectuals use the gap as evidence that narrative and policy can diverge dramatically.'}},
+
+  {id:'mea1',label:'Iran Hormuz Day 203:\nNuclear Stall',region:'mea',size:25,hub:true,urgency:5,
+   title:'Iran War Day 203: June Hudna Holds; Nuclear Inspection Stall; Hormuz Conditionally Open at $97 Brent',
+   what:'The Iran-Israel-US conflict — which entered its kinetic phase in March 2026 — is on Day 203. The June 2026 ceasefire (hudna) is holding, with no major military exchanges since late July. Hormuz is conditionally open: commercial tanker transits have resumed under a temporary IRGC-US Navy deconfliction arrangement, but tanker insurance costs remain at a 340% premium over pre-war rates, maintaining structural supply constraint. The nuclear dimension remains unresolved: IAEA inspectors requested access to Fordow enrichment facility in August; Iran has not responded. US Treasury Department issued new secondary sanctions on September 24 targeting Chinese entities purchasing Iranian crude above the $60/barrel price cap.',
+   why:'The "hudna" framing is important: a hudna in Islamic military law is a strategically expedient pause, not a peace agreement. All parties understand that the kinetic phase is suspended, not concluded. Iran is using the pause to reconstitute air defense, disperse enrichment infrastructure, and assess whether the nuclear inspection demand is negotiable. The Fordow stall is particularly significant because Fordow is a deeply buried facility that Israel\'s current munitions cannot penetrate — it represents Iran\'s residual nuclear insurance policy. At $97 Brent, the global economy is pricing in a long-term Hormuz risk premium that will persist regardless of whether kinetic exchanges resume.',
+   data:'Day of Iran-Israel-US conflict: 203 (as of September 18, 2026). Ceasefire (hudna): June 2026. Hormuz status: conditionally open. Tanker insurance premium over pre-war rates: +340%. Brent crude: $97/bbl. IAEA Fordow inspection request: August 2026 (unanswered). US secondary sanctions: September 24, 2026 (targeting Chinese buyers).',
+   term:{word:'هُدنة',roman:'hudna',meaning:'Armistice / ceasefire (Arabic) — specifically a strategically expedient pause in conflict permitted under Islamic jurisprudence when continuation of fighting would harm the Muslim community; distinguished from sulh (peace settlement) and mu\'ahada (treaty); Hamas used the term for its 2024 Gaza ceasefire proposals; Iran\'s use of it for the June 2026 cessation signals that all parties understand this is a pause, not a resolution.'}},
+
+  {id:'mea2',label:'Gaza Board of Peace:\n$50B Reconstruction',region:'mea',size:17,hub:false,urgency:4,
+   title:'Gaza: National Transitional Council Establishing September; $50B Conditional Reconstruction Pledges',
+   what:'A 15-point Hamas disarmament and governance roadmap agreed in principle at the July 30–31 Cairo talks is being implemented in stages. The National Transitional Council (NTC) — a Palestinian technocratic interim government — is being formally established in September 2026 under UN auspices. $50 billion in conditional reconstruction pledges (Qatar, UAE, Saudi Arabia, EU, US) are contingent on NTC establishment and verifiable Hamas disarmament from specified Gaza districts. Israeli military operations have officially transitioned from combat to "security coordination" — though IDF forces remain deployed in the Philadelphi Corridor.',
+   why:'The Gaza NTC establishment is the most significant Palestinian political development since the Oslo Accords: it attempts to create a governance structure that separates Hamas\'s political wing (partially integrated into the NTC) from its military wing (being disarmed). The $50B conditional pledge is the economic incentive structure designed to make disarmament rational for Hamas leadership. The Israeli political challenge is severe: the Netanyahu coalition has fractured over the NTC recognition question, with Ben Gvir and Smotrich refusing to recognise any Palestinian governance entity in Gaza. The Philadelphi Corridor IDF presence is the main remaining military-political sticking point.',
+   data:'Hamas disarmament roadmap: agreed July 30–31, 2026 (Cairo). NTC establishment: September 2026 (ongoing). Conditional reconstruction pledges: $50B (Qatar, UAE, Saudi, EU, US). IDF Philadelphi Corridor presence: continuing. Gaza reconstruction cost estimate: $150–$200B total (World Bank). Netanyahu coalition: fractured (Ben Gvir/Smotrich opposing NTC recognition).',
+   term:{word:'שִׁיקוּם',roman:'shikum',meaning:'Rehabilitation / reconstruction (Hebrew) — the word used in Israeli planning documents for post-conflict Gaza reconstruction; the same term was used for the rehabilitation of Israeli towns after the October 7 attacks; its dual application — to Israeli victims and (now) to Gaza — is being noted by Israeli civil society organizations as a semantic choice with political implications about equivalence and responsibility.'}},
+
+  {id:'mea3',label:'Africa $90B Debt:\nIMF Bangkok Spotlight',region:'mea',size:15,hub:false,urgency:3,
+   title:'Sub-Saharan Africa $90B Sovereign Debt Wall: IMF Bangkok Meetings Spotlight G20 Common Framework Stall',
+   what:'Sub-Saharan African sovereign debt maturities reaching $90 billion in 2026 are on the agenda at the IMF Annual Meetings in Bangkok this week. The G20 Common Framework for debt restructuring — established in 2020 — has processed fewer than five cases in six years due to disagreements between China (the largest bilateral creditor) and Western creditors over haircut sharing. Hormuz-driven energy prices are adding an estimated $16.1 billion annually to least-developed country (LDC) energy import bills (UNCTAD estimate), reducing fiscal space for debt service. Ghana, Ethiopia, and Zambia remain in active restructuring; Kenya faces a rollover cliff in Q1 2027.',
+   why:'The African debt wall is the Global South dimension of the same Hormuz-Fed-ECB tightening cycle driving every other story in this digest. African sovereigns borrowed at low rates in 2015–2020 and are now rolling over into a world of 3.75–4% US rates, energy inflation, and G20 Common Framework gridlock. The IMF Bangkok meetings are the venue where African finance ministers are making the case for Common Framework reform and Special Drawing Rights (SDR) rechannelling. China\'s reluctance to accept haircuts — it holds approximately $170B in African sovereign debt — is the central structural obstacle to resolution.',
+   data:'SSA sovereign debt maturities 2026: $90B. G20 Common Framework cases processed since 2020: <5. UNCTAD LDC energy cost increase from Hormuz: +$16.1B/year. China African sovereign debt holdings: est. $170B. Kenya Q1 2027 rollover: ~$2.4B. IMF SDR rechannelling proposal: under Bangkok discussion.',
+   term:{word:'Mzigo wa deni',roman:'MZEE-go wah DEH-nee',meaning:'Debt burden (Swahili) — the term used in East African media (Kenya, Tanzania, Uganda) for the sovereign debt crisis; its appearance in Nairobi Standard editorials alongside English financial terminology illustrates how African debt distress has become a vernacular political issue, not just a technocratic one; Kenyan civil society groups are marching under "Mzigo wa deni" banners ahead of the IMF Bangkok meetings, demanding G20 Common Framework reform.'}},
+
+  {id:'gl1',label:'Brent $97/bbl:\n6.7Mb/d Hormuz Cut',region:'global',size:22,hub:true,urgency:5,
+   title:'Brent Crude $97/bbl: EIA Confirms 6.7 Million Barrels/Day Disrupted via Hormuz Since March',
+   what:'Brent crude closed at $97/barrel on September 17, with the EIA\'s September Short-Term Energy Outlook estimating 6.7 million barrels per day of cumulative supply disruption through the Hormuz conditional closure since March 2026. US diesel retail averaged $5.90/gallon in September — a record high — driven by tight middle distillate markets. UNCTAD estimates the Hormuz disruption adds $16.1 billion annually to the energy import bills of least-developed countries. The US Treasury issued new secondary sanctions on September 24 targeting Chinese entities buying Iranian crude above the $60/barrel price cap, tightening supply further.',
+   why:'The $97 Brent price is the single number that explains every other story in this digest. It is why the Fed hiked to 3.75–4% (US CPI energy component: +9.3%). It is why the ECB raised to 2.5% (eurozone energy CPI: +12.4%). It is why African LDC fiscal space is collapsing ($16.1B additional annual burden). It is why the Pentagon is restructuring its Venezuela oil access (strategic hedge against Hormuz). And it is why the IMF Bangkok meetings are the most consequential in a decade — every country represented is managing the stagflationary consequence of a single maritime chokepoint.',
+   data:'Brent crude: $97/bbl (September 17, 2026). EIA estimated Hormuz disruption: 6.7 Mb/d. US diesel retail: $5.90/gallon (record). UNCTAD LDC energy burden: +$16.1B/year. US Treasury secondary sanctions: September 24, 2026. Iran pre-war exports: ~3.5 Mb/d. Global oil demand: ~103 Mb/d.',
+   term:{word:'نقطة الاختناق',roman:'Nuqtat al-ikhtināq',meaning:'Choke point (Arabic, literally "point of strangling") — the strategic geography term for maritime passages that can be closed to cut off global trade; Hormuz, Malacca, Suez, Bab-el-Mandeb, and the Taiwan Strait are the five most significant; the Hormuz closure has reminded planners that a single point of strangling can transmit economic shock across every other choke point simultaneously.'}},
+
+  {id:'gl2',label:'IMF Bangkok Week:\nGrowth 3% Stalled',region:'global',size:20,hub:false,urgency:4,
+   title:'IMF Annual Meetings Bangkok: Global Growth 3.0%, Disinflation Stalled, Geopolitics Overtakes Trade Policy as Risk',
+   what:'The IMF Annual Meetings in Bangkok (September 15–20) are proceeding against a backdrop of downgraded global growth forecasts: 3.0% for 2026 (down from 3.3% in the January WEO), with the IMF explicitly citing "geopolitical fragmentation" as the primary driver — surpassing trade policy uncertainty for the first time in IMF risk language. UNCTAD\'s parallel September Trade and Development Report states that "geopolitics has overtaken trade policy as the dominant market risk factor." Disinflation has stalled: global inflation revised up to 4.7% (from 4.2% in January) driven by energy and food prices.',
+   why:'The Bangkok meetings are the venue where the accumulated stress of every story in this digest becomes multilateral policy. IMF Managing Director Kristalina Georgieva chairs sessions on Hormuz supply disruption mitigation, G20 Common Framework reform for African debt, and coordination between the Fed-ECB synchronized tightening cycle. The physical presence of the IMF leadership in Bangkok — a city experiencing the economic effects of regional tariff uncertainty, ASEAN hedging, and proximity to the Taiwan Strait countdown — creates an unusual epistemic environment where the theory and reality of global financial stress are happening in the same location.',
+   data:'IMF 2026 global growth forecast: 3.0% (revised down from 3.3%). IMF 2026 global inflation forecast: 4.7% (revised up from 4.2%). IMF primary risk citation: "geopolitical fragmentation" (first time > trade policy). UNCTAD Trade and Development Report: September 2026. IMF Annual Meetings venue: Bangkok, September 15–20, 2026.',
+   term:{word:'ภาวะเงินเฟ้อซบเซา',roman:'Pha-wa Ngern-Foe Sob-Se-Ow',meaning:'Stagflation (Thai, literally "stagnant inflation state") — a compound of ภาวะ (condition/state), เงินเฟ้อ (inflation, literally "bloated money"), and ซบเซา (sluggish/stagnant); the term is appearing daily in Bangkok financial media as the IMF meetings proceed, and Thai economists at Chulalongkorn University are using it to frame the global environment that explains why Thailand\'s own GDP growth is stuck at 1.6%.'}},
+
+  {id:'gl3',label:'Trade Geometry:\nFriendshoring Locks In',region:'global',size:15,hub:false,urgency:3,
+   title:'Global Trade Geometry: Friendshoring Locks In; US AI Imports $260B; China Intermediate Exports +27% H1',
+   what:'The structural rewiring of global trade is accelerating in 2026. US imports of AI-related goods (semiconductors, servers, networking equipment) reached approximately $260 billion in H1 2026 — nearly double the H1 2024 figure — with the vast majority sourced from Taiwan, South Korea, and Japan (friendshoring). Simultaneously, China\'s intermediate goods exports grew 27% in H1 2026, accounting for 75% of China\'s total export growth, with ASEAN absorbing the largest share. The result is a dual-track global supply chain: Western-aligned final goods production relying on friendshored inputs, and Chinese intermediate manufacturing feeding ASEAN assembly for both Western and non-Western markets.',
+   why:'Friendshoring is no longer a policy aspiration — it is a measurable economic reality. The US AI import surge ($260B) reflects the semiconductor decoupling from China that has been underway since the 2022 CHIPS Act. But China\'s 27% intermediate export growth to ASEAN reveals the counter-dynamic: Chinese manufacturers are embedding themselves deeper into ASEAN supply chains simultaneously. The ASEAN "4-pack" decoupling conditionality in US ART negotiations is an attempt to sever this connection, but it faces the structural reality that ASEAN manufacturers have optimised for Chinese inputs over 20 years.',
+   data:'US AI-related imports H1 2026: ~$260B (nearly doubled from H1 2024). China intermediate exports H1 2026: +27% (75% of total export growth). ASEAN share of China intermediate exports: largest regional recipient. US CHIPS Act investment committed: $52B (domestic semiconductor fabrication). Taiwan TSMC US Arizona fab: production commenced Q1 2026.',
+   term:{word:'友岸外包',roman:'Yǒu àn wài bāo',meaning:'Friendshoring (Mandarin) — the Chinese term for the US-led strategy of relocating supply chains to politically aligned countries; the Chinese rendering is notably literal ("friend-shore outsourcing") and carries an implicit critique: Chinese economists use the term to argue that "friend" is a politically determined category that will prove unstable, citing South Korea\'s simultaneous CHIP Act alignment with the US and record trade surplus with China as evidence.'}}
+];
+const EDGES=[
+  // Theme hub connections
+  ['theme','mea1',2],['theme','us1',2],['theme','eu2',2],['theme','gl1',2],['theme','gl2',2],
+  ['theme','china1',1],['theme','sea1',1],['theme','us2',1],
+  // Hormuz oil chain
+  ['mea1','gl1',2],['gl1','eu2',2],['gl1','us1',2],['gl1','gl2',2],['gl1','mea3',2],['gl1','mea2',1],
+  // Fed-ECB synchronized tightening
+  ['eu2','us1',2],['eu2','eu3',1],['eu2','gl3',1],['us1','us2',2],['us1','us3',1],
+  // Trade wars chain
+  ['us2','us3',2],['us3','sea1',2],['us2','gl3',2],['us3','la1',1],['sea3','sea1',1],['sea3','gl3',2],
+  // IMF Bangkok connections
+  ['gl2','sea1',1],['gl2','la2',2],['gl2','mea3',2],['gl2','eu1',1],['gl2','gl3',1],['gl2','china2',1],
+  // AUKUS/Pacific security
+  ['oc1','china1',2],['oc1','oc2',1],['oc2','china1',1],['oc3','china1',2],['oc3','oc1',1],
+  // SE Asia region linkages
+  ['sea1','sea2',1],['sea2','gl3',1],['sea2','china1',1],
+  // China region
+  ['china1','china2',1],['china3','la1',2],['china3','china1',1],['china2','gl2',1],['china2','gl3',1],
+  // Latin America
+  ['la1','us2',1],['la2','la1',1],['la3','la1',1],['la3','mea1',1],
+  // Europe
+  ['eu1','eu3',2],['eu3','eu2',1],['eu1','gl2',1],
+  // MEA linkages
+  ['mea1','mea2',1],['mea2','mea3',1],['mea3','gl2',2],
+  // Global cross-regional
+  ['gl3','sea3',1],['gl1','eu3',1],
+];
+
+
+// Default places for each story id. A story can also carry its own geo:[lon,lat] (or geo:null to keep it off the map); that wins over this table.
+const GEO={
+  theme:null,
+  sea1:[100.5,13.75],sea2:[103.0,11.5],sea3:[121.0,10.5],
+  oc1:[138.5,-34.8],oc2:[167.0,-17.0],oc3:[147.0,-27.0],
+  la1:[-66.9,10.5],la2:[-64.0,-34.0],la3:[-66.0,18.0],
+  china1:[121.5,25.0],china2:[116.0,38.0],china3:[114.1,22.5],
+  us1:[-77.0,38.9],us2:[-75.5,45.5],us3:[-99.1,38.5],
+  eu1:[30.5,50.4],eu2:[8.7,50.1],eu3:[4.4,50.8],
+  mea1:[51.4,33.0],mea2:[34.8,31.5],mea3:[15.0,-5.0],
+  gl1:[56.5,26.9],gl2:null,gl3:[6.0,46.5],
+};
+
+{
+const RLBL={theme:'The big picture',sea:'Southeast Asia and Thailand',oceania:'Oceania and the Pacific',latam:'Latin America',china:'China and Greater China',us:'US and North America',eu:'Europe',mea:'Middle East and Africa',global:'Global'};
+const LEFT=['sea','china','oceania','global'],RIGHT=['us','eu','mea','latam'];
+const NM={};NODES.forEach(n=>NM[n.id]=n);
+const STORIES=NODES.filter(n=>n.id!=='theme');
+const THEME=NM.theme||NODES[0];
+const $=i=>document.getElementById(i);
+const SVGNS='http://www.w3.org/2000/svg';
+const ns=(p,t,a)=>{const e=document.createElementNS(SVGNS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const el=(t,cls,txt)=>{const e=document.createElement(t);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const tx=v=>String(v||'').replace(/\s*—\s*/g,', ');
+const urg=n=>Math.max(3,Math.min(5,n.urgency||3));
+const ucls=n=>'u'+urg(n);
+const short=n=>String(n.label||n.title||'').split('\n')[0].replace(/[:\s]+$/,'');
+const full=n=>String(n.label||n.title||'').replace(/\n/g,' ');
+const geoOf=n=>('geo' in n)?n.geo:GEO[n.id];
+const conn=id=>{const s=[];EDGES.forEach(([a,b])=>{if(a===id&&NM[b])s.push(b);else if(b===id&&NM[a])s.push(a)});return[...new Set(s)]};
+let sel=null,hov=null,view='world';
+
+// header
+$('ttl').textContent=tx(THEME.title||full(THEME));
+$('themeLbl').textContent=full(THEME);
+{
+  const d=new Date(DIGEST_DATE),t=new Date();t.setHours(0,0,0,0);
+  const days=isNaN(d)?0:Math.round((t-d)/864e5);
+  const u5=STORIES.filter(n=>urg(n)===5).length;
+  const m=$('meta');m.textContent='';
+  m.append('Stories as of ',Object.assign(el('b'),{textContent:DIGEST_DATE}),'. '+STORIES.length+' stories, '+u5+' marked most urgent. ');
+  if(days>8)m.append(el('span','stale','This edition is '+days+' days old.'));
+  $('foot').textContent='Stories as of '+DIGEST_DATE+'. The map is refreshed once a week.';
+}
+
+// ══ MAP ══
+const A1=1.340264,A2=-0.081106,A3=0.000893,A4=0.003796,M=Math.sqrt(3)/2;
+function proj(lon,lat){const l=lon*Math.PI/180,th=Math.asin(M*Math.sin(lat*Math.PI/180)),t2=th*th,t6=t2**3;
+  return[l*Math.cos(th)/(M*(A1+3*A2*t2+t6*(7*A3+9*A4*t2))),-(th*(A1+A2*t2+t6*(A3+A4*t2)))]}
+function bbox(lo0,lo1,la0,la1){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let lo=lo0;lo<=lo1;lo+=5)for(let la=la0;la<=la1;la+=5){const[x,y]=proj(lo,la);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return[x0,y0,x1,y1]}
+const VIEWS={world:bbox(-180,180,-56,80),asia:bbox(62,180,-48,52)};
+const svg=$('map');
+
+function drawMap(){
+  const W=svg.clientWidth||svg.parentNode.clientWidth;if(!W)return;
+  const[bx0,by0,bx1,by1]=VIEWS[view];
+  const H=Math.round(Math.max(260,Math.min(W*(by1-by0)/(bx1-bx0),view==='world'?620:600)));
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML='';
+  const s=Math.min(W/(bx1-bx0),H/(by1-by0)),tx=view==='asia'?W-bx1*s-8:(W-(bx1-bx0)*s)/2-bx0*s,ty=(H-(by1-by0)*s)/2-by0*s;
+  const P=(lon,lat)=>{const[x,y]=proj(lon,lat);return[x*s+tx,y*s+ty]};
+  ns(svg,'path',{d:window.LAND_PATH||'',class:'land',transform:`translate(${tx} ${ty}) scale(${s})`,'vector-effect':'non-scaling-stroke'});
+  const focus=sel||hov,linked=new Set(focus?conn(focus):[]);
+  // markers, most urgent first, nudged apart where they overlap
+  const mk=STORIES.filter(n=>Array.isArray(geoOf(n))).map(n=>{const[x,y]=P(...geoOf(n));return{n,x,y,r:3+urg(n)*1.6}})
+    .filter(m=>m.x>-20&&m.x<W+20&&m.y>-20&&m.y<H+20).sort((a,b)=>urg(b.n)-urg(a.n));
+  const placed=[];
+  mk.forEach(m=>{let k=0;const ox=m.x,oy=m.y;while(k<40&&placed.some(p=>Math.hypot(p.x-m.x,p.y-m.y)<p.r+m.r+3)){k++;const a=k*2.4,rr=4+k*2.2;m.x=ox+Math.cos(a)*rr;m.y=oy+Math.sin(a)*rr}placed.push(m)});
+  const byId={};mk.forEach(m=>byId[m.n.id]=m);
+  // arcs for the picked story
+  if(focus&&byId[focus]){const a=byId[focus];linked.forEach(id=>{const b=byId[id];if(!b)return;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2-Math.hypot(b.x-a.x,b.y-a.y)*.22;ns(svg,'path',{class:'arc',d:`M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}`})})}
+  const g=ns(svg,'g',{});
+  [...mk].reverse().forEach(m=>{
+    const c=ns(g,'g',{class:'mk'+(m.n.id===focus?' sel':'')+(focus&&m.n.id!==focus&&!linked.has(m.n.id)?' dim':''),tabindex:'0',role:'button','aria-label':full(m.n),transform:`translate(${m.x},${m.y})`});
+    ns(c,'circle',{r:m.r,fill:`var(--${{5:'red',4:'amber',3:'calm'}[urg(m.n)]})`});
+    ns(c,'title',{}).textContent=full(m.n);
+    c.addEventListener('click',()=>pick(m.n.id));
+    c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(m.n.id)}});
+    c.addEventListener('mouseenter',()=>{if(!sel){hov=m.n.id;soft()}});
+    c.addEventListener('mouseleave',()=>{if(hov===m.n.id){hov=null;soft()}});
+  });
+  // labels: picked story and its links when something is picked, otherwise the most urgent that fit
+  const want=focus?mk.filter(m=>m.n.id===focus||linked.has(m.n.id)).sort((a,b)=>(b.n.id===focus)-(a.n.id===focus)):mk.filter(m=>view==='asia'||urg(m.n)>=4||W>1000);
+  const boxes=[];const hit=(r)=>r.x0<2||r.x1>W-2||r.y0<2||r.y1>H-2||boxes.some(b=>r.x0<b.x1&&r.x1>b.x0&&r.y0<b.y1&&r.y1>b.y0)||mk.some(o=>o!==r.m&&o.x+o.r>r.x0&&o.x-o.r<r.x1&&o.y+o.r>r.y0&&o.y-o.r<r.y1);
+  const lg=ns(svg,'g',{});
+  want.forEach(m=>{const t=short(m.n),w=t.length*7+4,h=17;
+    const cand=[[m.x+m.r+5,m.y-h/2,'start'],[m.x-m.r-5-w,m.y-h/2,'end'],[m.x-w/2,m.y-m.r-4-h,'middle'],[m.x-w/2,m.y+m.r+4,'middle']];
+    for(const[x,y,an]of cand){const r={x0:x,y0:y,x1:x+w,y1:y+h,m};if(hit(r))continue;boxes.push(r);
+      const lx=an==='start'?x:an==='end'?x+w:x+w/2;ns(lg,'text',{x:lx,y:y+h/2,'text-anchor':an,'dominant-baseline':'central'}).textContent=t;break}});
+}
+const ro=new ResizeObserver(drawMap);ro.observe($('mapbox'));
+[['vWorld','world'],['vAsia','asia']].forEach(([b,v])=>$(b).addEventListener('click',()=>{view=v;$('vWorld').setAttribute('aria-pressed',v==='world');$('vAsia').setAttribute('aria-pressed',v==='asia');drawMap()}));
+
+// ══ CONNECTIONS ══
+const btns={};
+function nodeBtn(n){const b=el('button','node');b.type='button';b.dataset.id=n.id;
+  const d=el('span','dot '+ucls(n));b.append(d,el('span','',full(n)));
+  b.setAttribute('aria-label',full(n)+', '+({5:'most urgent',4:'high',3:'background'}[urg(n)]));
+  b.addEventListener('click',()=>pick(n.id));
+  b.addEventListener('mouseenter',()=>{if(!sel){hov=n.id;soft()}});
+  b.addEventListener('mouseleave',()=>{if(hov===n.id){hov=null;soft()}});
+  btns[n.id]=b;return b}
+function fillCol(colId,regions){const col=$(colId);col.textContent='';regions.forEach(r=>{const list=STORIES.filter(n=>n.region===r).sort((a,b)=>urg(b)-urg(a));if(!list.length)return;
+  const g=el('div','grp');g.append(el('h3','',RLBL[r]||r));list.forEach(n=>g.append(nodeBtn(n)));col.append(g)})}
+fillCol('colL',LEFT);fillCol('colR',RIGHT.concat([...new Set(STORIES.map(n=>n.region))].filter(r=>!LEFT.includes(r)&&!RIGHT.includes(r))));
+$('themeCard').addEventListener('click',()=>pick(THEME.id));$('themeBtn').addEventListener('click',()=>pick(THEME.id));
+const net=$('net'),nsvg=$('netsvg');
+function drawNet(){
+  nsvg.innerHTML='';if(getComputedStyle(nsvg).display==='none')return;
+  const base=net.getBoundingClientRect();
+  const pt=id=>{if(id===THEME.id){const r=$('themeCard').querySelector('i').getBoundingClientRect();return{x:r.left+r.width/2-base.left,y:r.top+r.height/2-base.top,side:0}}
+    const b=btns[id];if(!b)return null;const r=b.querySelector('.dot').getBoundingClientRect();const left=b.closest('#colL')!=null;return{x:(left?r.right:r.left)-base.left,y:r.top+r.height/2-base.top,side:left?-1:1}};
+  const lane=net.querySelector('.lane').getBoundingClientRect(),lw=lane.width;
+  EDGES.forEach(([a,b,str])=>{const p=pt(a),q=pt(b);if(!p||!q)return;let d;
+    if(p.side===0||q.side===0){const[t,o]=p.side===0?[p,q]:[q,p];d=`M${t.x},${t.y} C${t.x},${(t.y+o.y)/2} ${o.x-o.side*lw*.5},${o.y} ${o.x},${o.y}`}
+    else if(p.side!==q.side)d=`M${p.x},${p.y} C${p.x-p.side*lw*.55},${p.y} ${q.x-q.side*lw*.55},${q.y} ${q.x},${q.y}`;
+    else{const k=Math.min(lw*.85,18+Math.abs(p.y-q.y)*.35);d=`M${p.x},${p.y} C${p.x-p.side*k},${p.y} ${q.x-q.side*k},${q.y} ${q.x},${q.y}`}
+    const th=a===THEME.id||b===THEME.id;
+    ns(nsvg,'path',{d,class:(str===2&&!th?'s':'')+(th?' t':''),'data-a':a,'data-b':b})});
+  soft();
+}
+const ro2=new ResizeObserver(drawNet);ro2.observe(net);document.fonts?.ready?.then(()=>{drawNet();drawMap()});
+
+// ══ FOCUS & PANEL ══
+function soft(){const f=sel||hov,lk=new Set(f?conn(f):[]);
+  net.classList.toggle('focus',!!f);
+  Object.entries(btns).forEach(([id,b])=>{b.classList.toggle('on',id===f);b.classList.toggle('lk',lk.has(id))});
+  nsvg.querySelectorAll('path').forEach(p=>p.classList.toggle('on',!!f&&(p.dataset.a===f||p.dataset.b===f)));
+  drawMap();
+}
+const panel=$('panel');
+function pick(id){if(sel===id){close();return}sel=id;hov=null;const n=NM[id];if(!n)return;
+  const tag=$('ptag');tag.textContent='';tag.append(el('span','dot '+ucls(n)),RLBL[n.region]||n.region);tag.firstChild.style.cssText='width:12px;height:12px';
+  $('ptitle').textContent=tx(n.title||full(n));$('pwhat').textContent=tx(n.what);$('pwhy').textContent=tx(n.why);$('pdata').textContent=tx(n.data);
+  const t=n.term||{};$('tw').textContent=typeof t==='object'?(t.word||''):String(t);$('tr').textContent=t.roman||'';$('tm').textContent=tx(t.meaning);
+  const ch=$('pchips');ch.textContent='';conn(id).forEach(c=>{const cn=NM[c],b=el('button','chip');b.type='button';b.append(el('span','dot '+ucls(cn)),full(cn));b.addEventListener('click',()=>pick(c));ch.append(b)});
+  panel.classList.add('open');panel.setAttribute('aria-hidden','false');panel.scrollTop=0;soft();$('xbtn').focus({preventScroll:true})}
+function close(){const was=sel;sel=null;panel.classList.remove('open');panel.setAttribute('aria-hidden','true');soft();if(was&&btns[was])btns[was].focus({preventScroll:true})}
+$('xbtn').addEventListener('click',close);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sel)close()});
+}
+
+// artifact capability (for scheduled republish)
+(async()=>{try{await window.claude?.use?.('artifact')}catch(e){}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geopolitical Neural Map</title>
+<style>
+:root {
+  --bg:#080c18; --surface:#0f1526; --surface2:#161d32;
+  --border:rgba(255,255,255,0.07); --border2:rgba(255,255,255,0.12);
+  --text:#e2e8f0; --muted:#64748b; --muted2:#94a3b8;
+  --accent:#6366f1; --accent2:#818cf8;
+  --c-apac:#06b6d4; --c-china:#f43f5e; --c-us:#3b82f6;
+  --c-eu:#8b5cf6; --c-mea:#f59e0b; --c-global:#10b981; --c-theme:#e879f9;
+  --hh:52px; --pw:340px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif}
+
+/* HEADER */
+#hdr{position:fixed;top:0;left:0;right:0;z-index:100;height:var(--hh);
+  display:flex;align-items:center;gap:12px;padding:0 16px;
+  background:rgba(8,12,24,.92);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border)}
+#hdr h1{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent2)}
+#hdr p{font-size:10px;color:var(--muted);margin-top:1px}
+#vtabs{display:flex;gap:3px;background:var(--surface2);border-radius:8px;padding:3px;flex-shrink:0}
+.vtab{padding:4px 12px;border-radius:5px;border:none;background:transparent;
+  color:var(--muted2);font-size:11px;font-weight:500;cursor:pointer;transition:background .2s,color .2s;white-space:nowrap}
+.vtab.active{background:var(--accent);color:#fff}
+.vtab:not(.active):hover{background:var(--border2);color:var(--text)}
+#live-dot{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;flex-shrink:0}
+#live-dot::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c-global);animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+#legend{display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden}
+.leg{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted2);white-space:nowrap;cursor:pointer;transition:opacity .2s}
+.leg.off{opacity:.3}
+.leg-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+/* MAIN */
+#main{position:fixed;top:var(--hh);left:0;right:0;bottom:0;overflow:hidden}
+.view{position:absolute;inset:0;transition:opacity .35s,transform .35s}
+.view.hidden{opacity:0;pointer-events:none;transform:scale(.97)}
+
+/* ── GRAPH VIEW ── */
+canvas#stars{position:absolute;inset:0;pointer-events:none}
+svg#graph{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+svg#graph:active{cursor:grabbing}
+.edge{fill:none;stroke-opacity:.22;transition:stroke-opacity .2s}
+.edge.strong{stroke-opacity:.45}
+.edge.hl{stroke-opacity:.92!important;stroke-width:2.8!important}
+.edge.dim{stroke-opacity:.04!important}
+.elabel{font-size:9px;fill:rgba(255,255,255,.38);pointer-events:none;dominant-baseline:middle;text-anchor:middle}
+.elabel.hl{fill:rgba(255,255,255,.85)}
+.node-g{cursor:pointer}
+.node-g.dim{opacity:.15}
+.node-g.sel .node-ring{animation:rpulse 1.8s ease-in-out infinite}
+@keyframes rpulse{0%,100%{stroke-opacity:.6;r:0}50%{stroke-opacity:0;r:16}}
+.node-ring{fill:none;stroke-width:1.5;pointer-events:none}
+.ncirc{filter:drop-shadow(0 0 5px currentColor);transition:filter .2s}
+.node-g:hover .ncirc{filter:drop-shadow(0 0 14px currentColor) brightness(1.3)}
+.nlabel{font-size:10px;fill:#cbd5e1;pointer-events:none;dominant-baseline:middle;text-anchor:middle}
+.nlabel.hub{font-size:12px;font-weight:700;fill:#f1f5f9}
+@keyframes hpulse{0%,100%{opacity:.12}50%{opacity:.22}}
+.hhalo{animation:hpulse 3s ease-in-out infinite}
+
+/* ── TIMELINE VIEW ── */
+#tl-wrap{display:flex;width:100%;height:100%;position:relative}
+#tl-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible}
+#tl-cols{display:flex;width:100%;height:100%;padding:12px 6px;gap:6px;overflow-y:auto;position:relative;z-index:10}
+.tcol{flex:1;min-width:0;display:flex;flex-direction:column}
+.tcol-hdr{padding:5px 8px;border-radius:6px 6px 0 0;font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;text-align:center;margin-bottom:7px;border-bottom:2px solid currentColor;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:8px;margin-bottom:6px;cursor:pointer;position:relative;transition:border-color .2s,transform .15s,box-shadow .2s;border-left-width:3px}
+.tcard:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(0,0,0,.4)}
+.tcard.sel{box-shadow:0 0 0 1.5px var(--accent),0 4px 18px rgba(99,102,241,.25)}
+.tcard.dim{opacity:.18}
+.tcard-lbl{font-size:10px;font-weight:600;color:var(--text);line-height:1.35;margin-bottom:3px;display:flex;align-items:flex-start;gap:5px}
+.tcard-data{font-size:9px;color:var(--muted2);line-height:1.4}
+.tc-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:2px}
+.tl-edge{fill:none;stroke-opacity:.3;stroke-width:1.3;stroke-dasharray:5 4;transition:stroke-opacity .2s}
+.tl-edge.strong{stroke-opacity:.55;stroke-dasharray:none;stroke-width:1.8}
+.tl-edge.hl{stroke-opacity:.92!important;stroke-width:2.2;stroke-dasharray:none}
+
+/* ── MAP VIEW ── */
+#map-wrap{width:100%;height:100%;position:relative;overflow:hidden;cursor:grab;background:#080c18}
+#map-wrap:active{cursor:grabbing}
+#map-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+
+/* graticule */
+.graticule{fill:none;stroke:rgba(255,255,255,.04);stroke-width:.5}
+/* land */
+.land{fill:#0f1a2e;stroke:rgba(255,255,255,.09);stroke-width:.5}
+/* disputed */
+.land-hl{fill:#111e30}
+
+/* map edges */
+.marc{fill:none;stroke-width:1.4;stroke-opacity:0;transition:stroke-opacity .3s}
+.marc.vis{stroke-opacity:.25}
+.marc.strong{stroke-opacity:.45}
+.marc.hl{stroke-opacity:.92!important;stroke-width:2.4}
+.marc.dim{stroke-opacity:.04!important}
+
+/* map nodes */
+.mnode{cursor:pointer}
+.mnode .mpulse{fill-opacity:0;animation:mpulse 3s ease-in-out infinite}
+@keyframes mpulse{0%,100%{r:0;fill-opacity:.18}50%{r:20;fill-opacity:0}}
+.mnode .mcirc{transition:filter .2s}
+.mnode:hover .mcirc{filter:brightness(1.4)}
+.mnode.dim{opacity:.12}
+.mnode.sel .mcirc{stroke:#fff;stroke-width:2.5}
+.mlabel{pointer-events:none;dominant-baseline:middle;text-anchor:middle;fill:#c8d5e8;font-size:9.5px}
+.mlabel.hub{font-size:11px;font-weight:700;fill:#f1f5f9}
+
+/* map controls */
+#map-ctrl{position:absolute;bottom:16px;right:16px;display:flex;flex-direction:column;gap:5px;z-index:20}
+
+/* PANEL */
+#panel{position:fixed;right:0;top:var(--hh);bottom:0;width:var(--pw);
+  background:rgba(10,15,32,.97);backdrop-filter:blur(18px);
+  border-left:1px solid var(--border2);z-index:200;
+  display:flex;flex-direction:column;transform:translateX(100%);
+  transition:transform .3s cubic-bezier(.4,0,.2,1)}
+#panel.open{transform:translateX(0)}
+#phdr{padding:14px 14px 10px;border-bottom:1px solid var(--border);flex-shrink:0}
+#ptag{display:inline-flex;align-items:center;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:99px;margin-bottom:8px}
+#ptitle{font-size:14px;font-weight:700;line-height:1.35}
+#xbtn{position:absolute;top:11px;right:12px;background:none;border:none;color:var(--muted);font-size:17px;cursor:pointer;line-height:1}
+#xbtn:hover{color:var(--text)}
+#pbody{padding:12px 14px;overflow-y:auto;flex:1;font-size:12px;line-height:1.65}
+.ps{margin-bottom:12px}
+.pslbl{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:4px;font-weight:700}
+.pstxt{color:var(--muted2)}
+.psdata{background:rgba(255,255,255,.04);border-left:3px solid var(--accent);padding:7px 9px;border-radius:4px;color:var(--text);font-size:11px}
+.psterm{background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.25);padding:7px 9px;border-radius:6px;color:#a5b4fc;font-style:italic;font-size:11px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.chip{font-size:9px;padding:3px 7px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--muted2);cursor:pointer;transition:background .15s}
+.chip:hover{background:rgba(255,255,255,.12);color:var(--text)}
+
+/* generic ctrl button */
+.cbtn{background:rgba(13,18,38,.9);border:1px solid var(--border2);color:var(--muted2);width:30px;height:30px;border-radius:7px;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .15s,background .15s}
+.cbtn:hover{background:rgba(99,102,241,.22);color:var(--text)}
+
+/* graph controls */
+#gctrl{position:fixed;bottom:16px;right:16px;z-index:300;display:flex;flex-direction:column;gap:5px}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <div style="flex:1;min-width:0">
+    <h1>🧠 Geopolitical Neural Map</h1>
+    <p id="dlabel">December 30, 2026 · auto-updated daily</p>
+  </div>
+  <div id="vtabs">
+    <button class="vtab active" data-v="graph">⬡ Neural Graph</button>
+    <button class="vtab" data-v="timeline">↕ Timeline</button>
+    <button class="vtab" data-v="map">🗺 World Map</button>
+  </div>
+  <div id="live-dot">Live</div>
+  <div id="legend"></div>
+</div>
+
+<div id="main">
+  <!-- GRAPH -->
+  <div class="view" id="vgraph">
+    <canvas id="stars"></canvas>
+    <svg id="graph">
+      <g id="ge"></g><g id="gn"></g>
+    </svg>
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="view hidden" id="vtimeline">
+    <div id="tl-wrap">
+      <svg id="tl-svg"></svg>
+      <div id="tl-cols"></div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="view hidden" id="vmap">
+    <div id="map-wrap">
+      <svg id="map-svg">
+        <g id="map-g">
+          <g id="map-grid"></g>
+          <g id="map-land"></g>
+          <g id="map-arcs"></g>
+          <g id="map-nodes"></g>
+        </g>
+      </svg>
+    </div>
+    <div id="map-ctrl">
+      <button class="cbtn" id="mzin">+</button>
+      <button class="cbtn" id="mzout">−</button>
+      <button class="cbtn" id="mreset">◎</button>
+    </div>
+  </div>
+</div>
+
+<div id="panel">
+  <div id="phdr">
+    <button id="xbtn">✕</button>
+    <div id="ptag"></div>
+    <div id="ptitle"></div>
+  </div>
+  <div id="pbody">
+    <div class="ps"><div class="pslbl">What happened</div><div class="pstxt" id="pwhat"></div></div>
+    <div class="ps"><div class="pslbl">Why it matters</div><div class="pstxt" id="pwhy"></div></div>
+    <div class="ps"><div class="pslbl">Data anchor</div><div class="psdata" id="pdata"></div></div>
+    <div class="ps"><div class="pslbl">Key term</div><div class="psterm" id="pterm"></div></div>
+    <div class="ps"><div class="pslbl">Connected stories</div><div class="chips" id="pchips"></div></div>
+  </div>
+</div>
+
+<div id="gctrl">
+  <button class="cbtn" id="gzin">+</button>
+  <button class="cbtn" id="gzout">−</button>
+  <button class="cbtn" id="greset">◎</button>
+</div>
+
+<script>
+// ══ DATA ══════════════════════════════════════════════════════════════════
+const DIGEST_DATE="December 30, 2026";
+const GEO={
+  theme:[20,20],
+  sea1:[121.0,23.5],sea2:[116.0,14.0],sea3:[96.0,19.5],
+  oc1:[134.5,7.5],oc2:[127.0,37.5],oc3:[74.0,30.0],
+  la1:[-82.0,22.0],la2:[-82.5,23.2],la3:[-66.0,8.0],
+  china1:[116.0,39.9],china2:[116.0,38.5],china3:[116.4,39.4],
+  us1:[-77.0,38.9],us2:[-77.1,38.8],us3:[-77.0,38.7],
+  eu1:[30.5,50.4],eu2:[25.0,60.3],eu3:[4.4,50.8],
+  mea1:[53.5,33.0],mea2:[34.5,31.4],mea3:[38.0,35.0],
+  gl1:[51.4,26.9],gl2:[-30.0,15.0],gl3:[-122.0,37.5],
+};
+const NODES=[
+  {id:'theme',label:'Year-End Brink:\nWar Pauses, Chip Wars Escalate',region:'theme',size:30,hub:true,urgency:5,
+   title:'Year-End 2026: Simultaneous Ceasefires, Chip Bans, and Monroe Doctrine Revival',
+   what:'December 30 closes 2026 with Russia firing 55 missiles and ~350 drones at Ukraine hours before a US-brokered 48-hour New Year truce; Trump texting US lawmakers that Taiwan is part of China while Taipei tracks 7 PLA aircraft; the Fed at 4.0-4.25% with core PCE 3.4% and another hike 85%-priced for January; the US conducting strikes on Cuba Dec 28 under Monroe Doctrine revival; and Nvidia Blackwell GPUs banned from China under a bill Trump let pass unsigned.',
+   why:'2026 ends with every major flashpoint in suspended -- not resolved -- state. Ukraine has a truce but no peace; Taiwan faces the highest strategic ambiguity since 1972 as Trump questions its separate status; Iran had regime change (Khamenei killed March 1) but no stable successor order; and global monetary tightening (Fed 4.25%, Core PCE 3.4%) extends into 2027. The Monroe Doctrine revival and Blackwell ban are year-end signals that great-power confrontation structurally accelerates.',
+   data:'Ukraine: Russia 55 missiles + 350 drones Dec 30; 48hr truce starts 2100 GMT. Fed: 4.0-4.25%. Core PCE Nov: 3.4%. Cuba US strikes: Dec 28. EU 22nd Russia sanctions: Dec 17. Nvidia Blackwell banned from China: Dec 27. US-China trade truce: +6 months.',
+   term:{word:'Brinkmanship',roman:'BRINK-man-ship',meaning:'Pursuing dangerous policies to the brink of disaster without crossing it -- coined 1956. Defines 2026 architecture: Ukraine truces that collapse, Taiwan arms pauses used as leverage, Iran ceasefires that could restart, and chip bans calibrated at the edge of economic warfare. The year ends with every player having edged further toward the brink.'}},
+
+  {id:'sea1',label:'Taiwan: Trump Says\n"Part of China"',region:'sea',size:22,hub:true,urgency:5,
+   title:'Taiwan Crisis: Trump Tells Lawmakers "Taiwan Is Part of China"; Lai Blasts Gray-Zone Incursions',
+   what:'In a text to US lawmakers, Trump stated Taiwan is part of China -- Taiwan FM immediately rejected it and both DPP and KMT responded. At a military promotion ceremony, President Lai Ching-te blasted Chinese gray-zone activities: 4 Chinese government vessels transited east of Taiwan, a suspected Chinese sea drone was found in Penghu, and 7 PLA aircraft + 6 naval ships were tracked Dec 29. Trump also put a $14B arms package for Taiwan on hold as leverage with Beijing.',
+   why:'The gap between Trump\'s private statement and formal One China Policy is the most significant US-Taiwan strategic ambiguity since Nixon\'s 1972 Shanghai Communique. If Taiwan\'s security becomes a negotiating chip -- as the arms hold suggests -- it removes deterrence value of US extended security guarantees. Lai\'s gray-zone speech signals Taipei is responding by emphasizing self-reliance, but Taiwan approved only $25B of the $40B Lai sought in supplementary defense spending.',
+   data:'PLA activity Dec 29: 7 aircraft + 6 ships. Chinese govt vessels east of Taiwan: 4. Penghu: Chinese sea drone found. Taiwan $14B arms package: on hold (Trump leverage). Taiwan supplementary defense: $25B approved (Lai sought $40B). Trump to lawmakers: "Taiwan is part of China."',
+   term:{word:'\u7070\u8272\u5730\u5e36',roman:'Hui se di dai',meaning:'Gray zone (Mandarin) -- the military doctrine space between peacetime and armed conflict where China deploys coast guard, survey ships, and drones in escalatory patterns short of a legal act of war. Taiwan\'s military has formal gray-zone response doctrine; Lai\'s Dec 30 speech signals Taipei believes 2027 pressure will intensify further.'}},
+
+  {id:'sea2',label:'SCS Code of Conduct:\n80% Done, Stalled',region:'sea',size:15,hub:false,urgency:3,
+   title:'South China Sea Code of Conduct: 80% Text Agreed, Stalls on Legal Status; Singapore Inherits 2027',
+   what:'ASEAN and China have agreed on more than 80% of the South China Sea Code of Conduct text but negotiations stalled on two critical issues: geographic scope and whether the code is binding international law or a voluntary declaration. Singapore inherits ASEAN\'s lead role in 2027. China sanctioned Philippine Defense Secretary Gilberto Teodoro in December -- the highest-level such designation in the SCS dispute to date.',
+   why:'The 80% figure has been cited for three consecutive years -- it is ASEAN\'s diplomatic fig leaf masking structural impasse: China will not accept binding legal constraints, and the Philippines (backed by its 2016 UNCLOS ruling) will not accept a code that ignores island militarization. China\'s sanction of Teodoro escalates to a personal level that makes technical negotiations harder.',
+   data:'SCS Code of Conduct: 80%+ text agreed. Stalled: geographic scope + legal binding status. ASEAN 2027 chair: Singapore. China sanctions on Philippine Defense Sec Teodoro: December 2026.',
+   term:{word:'\u884c\u4e3a\u51c6\u5219',roman:'Xingwei zhunze',meaning:'Code of Conduct (Mandarin) -- Chinese state media consistently uses this term while avoiding "binding" or "legally enforceable" modifiers. The semantic gap between China\'s framing (voluntary principles) and the Philippines\' framing (legally binding rules) is itself the substance of the stalled negotiations.'}},
+
+  {id:'sea3',label:'Myanmar: 3.8M Displaced;\nMilitary Formalizes',region:'sea',size:14,hub:false,urgency:3,
+   title:'Myanmar: Min Aung Hlaing Formalizes as President After Sham April Elections; 3.8M Displaced',
+   what:'Myanmar junta leader Min Aung Hlaing was formalized as president in April 2026 following elections that international observers dismissed as a sham. Fighting between the Tatmadaw and ethnic resistance organizations continued through December with approximately 3.8 million people displaced -- the largest internal displacement in Southeast Asia. ASEAN\'s Five-Point Consensus mechanism has effectively collapsed.',
+   why:'Myanmar is the stress test ASEAN has failed: the bloc\'s consensus-based decision-making cannot generate collective pressure on a member state that ignores it. The military\'s political consolidation strategy is succeeding despite the ongoing civil war. The 3.8M displaced population creates regional humanitarian pressure on Thailand and feeds ASEAN\'s credibility gap at a moment when bloc coherence is already questioned.',
+   data:'Displaced: 3.8 million (December 2026). Min Aung Hlaing as president: April 2026. ASEAN Five-Point Consensus: effectively collapsed. Thailand Myanmar border pressure: est. 100,000+. Tatmadaw territory control: est. 40%.',
+   term:{word:'\u1004\u103c\u102d\u1038\u1001\u103b\u1019\u103a\u1038\u101b\u1031\u102c',roman:'Nyein-chan-yay',meaning:'Peace (Burmese) -- painted on walls by resistance artists since the 2021 coup, and also used ironically on junta propaganda. The word\'s dual use by both sides illustrates how Myanmar\'s crisis has made even basic political vocabulary contested.'}},
+
+  {id:'oc1',label:'Palau-Japan Pact;\nPacific Arc Tightens',region:'oceania',size:20,hub:true,urgency:4,
+   title:'Pacific Island Security Architecture: Palau-Japan Deepens; Philippines-US Broadens; Yap EIS Finalized',
+   what:'Three concurrent Pacific security developments mark year-end: Palau and Japan are deepening security cooperation ahead of a 2027 Pacific Security Summit; the Philippines-US alliance is broadening beyond the existing EDCA framework; and the US Navy finalized an Environmental Impact Statement for infrastructure upgrades at Yap airport and seaport in the Federated States of Micronesia. Together they represent a systematic effort to close strategic gaps along the first island chain.',
+   why:'Palau sits 800 miles east of the Philippines within reach of Taiwan contingency operations. The Philippines EDCA bases (now including Cagayan and Isabela facing Taiwan) are the most forward US positions in the region. Yap is 450 miles east of Mindanao and a potential logistics hub. The pattern is deliberate pre-positioning: each development is defensible as routine bilateral cooperation but the cumulative effect is a tightened containment arc.',
+   data:'Palau-Japan security: deepening (2027 Pacific Summit). Philippines-US EDCA bases: 9 (expanded 2023-26). Yap airport/seaport EIS: finalized December 2026. Distance Palau to Taiwan: ~1,200km.',
+   term:{word:'\u7b2c\u4e00\u5cf6\u93c8',roman:'Di-yi Dao-lian',meaning:'First Island Chain (Mandarin) -- the arc from the Kurils through Japan, Ryukyus, Taiwan, Philippines, and Indonesia. PLA doctrine regards it as a constraint on naval access to the Pacific; every infrastructure upgrade along it is interpreted in Beijing as tightening the containment arc.'}},
+
+  {id:'oc2',label:'Korea: Kim 5-Year\nNuclear Pledge; DMZ Mine',region:'oceania',size:15,hub:false,urgency:3,
+   title:'Korean Peninsula: Kim Jong Un Pledges Five-Year Nuclear Expansion; DMZ Landmines Injure South Korean Soldiers',
+   what:'Kim Jong Un announced a five-year plan to expand North Korea\'s nuclear arsenal with emphasis on tactical nuclear warheads and delivery systems capable of striking Japan and Guam. Three South Korean soldiers were injured on September 21 when landmines detonated in the DMZ; Seoul attributed the incident to North Korean mine-laying, which Pyongyang denied.',
+   why:'Kim\'s five-year pledge explicitly includes tactical nuclear capabilities -- weapons usable in a theater conflict rather than purely strategic deterrence. This responds to Kim\'s assessment that US extended deterrence commitments to Seoul and Tokyo are weakening under Trump\'s transactional foreign policy. The DMZ mine incident is part of an ongoing campaign to pressure Seoul and test its escalation response.',
+   data:'Kim nuclear expansion: 5-year plan. Focus: tactical warheads + new delivery systems. DMZ mine injuries: 3 South Korean soldiers, September 21. DPRK nuclear warhead estimate: 40-60 (38 North). DPRK-Russia arms transfers: continued.',
+   term:{word:'\ud575\uc5b5\uc81c\ub825',roman:'Haek-eok-je-ryeok',meaning:'Nuclear deterrence capability (Korean) -- South Korean strategic community\'s term for the combined US-ROK extended deterrence architecture. Following Kim\'s five-year expansion pledge, analysts debate whether the existing architecture is sufficient deterrence against tactical nuclear use.'}},
+
+  {id:'oc3',label:'India-Pakistan:\nIndus Waters Ruling Rejected',region:'oceania',size:14,hub:false,urgency:3,
+   title:'India-Pakistan: Arbitration Rules India Bound by Indus Waters Treaty; India Rejects Ruling; December Tensions',
+   what:'An August 2026 international arbitration tribunal ruled that India remains bound by the 1960 Indus Waters Treaty with Pakistan, rejecting India\'s argument that Pakistani support for cross-border terrorism justified suspension. India formally rejected the ruling, disputing jurisdiction. The dispute escalated again in December with diplomatic protests over alleged treaty violations.',
+   why:'India\'s rejection is part of a BJP strategy of using treaty withdrawal as geopolitical leverage. The practical stakes are immense: Pakistan\'s agriculture depends on Indus tributaries that originate in Indian-controlled Kashmir. A treaty collapse would constitute one of the largest water security crises in modern history -- affecting 300 million Pakistanis -- between two nuclear-armed neighbors.',
+   data:'Indus Waters Treaty: signed 1960. August 2026 ruling: India remains bound. India\'s response: rejected (jurisdiction disputed). Pakistan population dependent on Indus: ~300 million. Pakistan irrigated land from Indus: ~80%. Nuclear warheads: India ~170, Pakistan ~170.',
+   term:{word:'\u067e\u0627\u0646\u06cc \u06a9\u06cc \u0633\u06cc\u0627\u0633\u062a',roman:'Paani ki siyaasat',meaning:'Water politics (Urdu) -- Pakistani political commentators\' term for India\'s approach to the Indus; it reflects a worldview where water has become a geopolitical weapon. Analysts note the parallel to China\'s dam-building on the Mekong, noting that upstream powers consistently use water as leverage against downstream neighbors.'}},
+
+  {id:'la1',label:'US Strikes Cuba Dec 28:\nMonroe Doctrine Revived',region:'latam',size:22,hub:true,urgency:5,
+   title:'US Military Strikes Cuba December 28: Monroe Doctrine Revival Connects Venezuela, Panama, Greenland',
+   what:'The United States conducted military strikes on Cuba on December 28 -- the first direct US military action against the island since the Bay of Pigs in 1961. The administration described the strikes as targeting infrastructure used for drug trafficking and military coordination with Venezuelan and Russian entities. Trump said the US "may go all the way" on regime change. Analysts connect the strikes to the December 2025 NSS\'s explicit Monroe Doctrine revival alongside actions in Panama, Venezuela, and Greenland.',
+   why:'The Monroe Doctrine revival -- explicitly framed in Trump\'s NSS as countering Chinese influence in the Western Hemisphere -- represents the most aggressive US hemispheric policy since Reagan\'s Central America interventions. The core strategic contradiction: claiming a Western Hemisphere sphere of influence gives China and Russia grounds to claim their own spheres (Ukraine, Taiwan). Trump\'s "may go all the way" on Cuba is the most explicit maximalist statement in the hemisphere since the Cold War.',
+   data:'Cuba US military strikes: December 28, 2026. First US military action vs Cuba since: 1961 (Bay of Pigs). Trump on Cuba: "may go all the way." Monroe Doctrine: explicitly revived in NSS December 2025. US actions 2026: Cuba, Venezuela oil deal, Panama canal, Greenland.',
+   term:{word:'Doctrina Monroe',roman:'dok-TRI-nah MON-roe',meaning:'Monroe Doctrine (Spanish) -- the 1823 US foreign policy principle asserting US dominance in the Western Hemisphere against European intervention. Latin American analysts note the irony: the original doctrine was designed to protect Latin American independence from European powers; the 2025 version is being used to justify interventions that undermine Latin American sovereignty.'}},
+
+  {id:'la2',label:'Cuba: GDP -10%;\n700 Prisoners Pardoned',region:'latam',size:16,hub:false,urgency:4,
+   title:'Cuba Crisis Deepens: GDP Contraction >10%; 700 Prisoners Pardoned; WHO Demands Fuel Blockade Lifted',
+   what:'The UN estimates Cuba\'s GDP will shrink by more than 10% in 2026 -- one of the largest contractions globally this year. Cuba pardoned 700+ political prisoners on December 15 in what analysts interpreted as a gesture toward US negotiators. The WHO director-general called on December 23 for the US to lift its fuel blockade, citing pharmaceutical availability at ~30% of normal and electricity averaging ~4 hours/day in Havana. The US State Department sanctioned 11 entities and 5 individuals tied to Cuba on December 18.',
+   why:'Cuba\'s simultaneous economic collapse, US military strikes, and prisoner releases represent a classic coercive diplomacy sequence: the US applies maximum pressure while leaving a negotiating channel open. The paradox is that Cuba\'s deterioration is so severe it may no longer have the economic capacity to offer meaningful concessions. The WHO\'s humanitarian intervention signals Cuba\'s crisis has crossed a threshold multilateral health institutions cannot ignore.',
+   data:'Cuba GDP 2026: -10%+ (UN estimate). Prisoners pardoned: 700+ (December 15). Pharmaceutical availability: ~30%. Electricity Havana: ~4 hours/day. US Cuba sanctions: 11 entities, 5 individuals (December 18). WHO call: lift fuel blockade (December 23).',
+   term:{word:'Bloqueo',roman:'blo-KEH-oh',meaning:'Blockade (Spanish) -- Cuba\'s official term for the US embargo since 1962. The WHO director-general\'s December 23 statement using "fuel blockade" aligns with Cuban framing -- a semantic choice noted critically by US officials who prefer "embargo" and "sanctions."'}},
+
+  {id:'la3',label:'Venezuela: 35% US Equity\nvs China $60B Debt',region:'latam',size:14,hub:false,urgency:3,
+   title:'Venezuela Pentagon Oil Deal: US 35% Equity vs China $60B Debt-for-Oil Claims Collide',
+   what:'The Pentagon-administered equity arrangement giving US energy companies 35% stakes in 17 Venezuelan oil fields is in its operational phase, with Maduro formally signing enabling agreements. China holds approximately $60 billion in Venezuelan debt-for-oil arrangements and is now a competing creditor over the same barrels. ICG\'s "Transaction vs Transition" report warned the arrangement legitimizes Maduro\'s military faction by giving it revenue control while leaving political transition as a nominal condition.',
+   why:'The Venezuela oil arrangement is the economic foundation of the Monroe Doctrine revival: US energy companies embedding equity claims in Western Hemisphere reserves is the long-term strategic rationale beneath the Cuba strikes, Panama pressure, and Greenland push. China\'s $60B in countervailing claims creates a legal confrontation over Venezuelan oil that neither Beijing nor Washington wants to escalate to formal arbitration.',
+   data:'US equity stake: 35% of 17 Venezuelan fields. Recoverable reserves: ~65B barrels. Venezuela total proven reserves: ~304B barrels (world largest). China Venezuela debt-for-oil: est. $60B. PDVSA production: est. 1.1 Mb/d (recovery from 400,000 b/d in 2020).',
+   term:{word:'Soberan\u00eda bolivariana',roman:'so-beh-rah-NEE-ah bo-li-BAR-ee-AH-nah',meaning:'Bolivarian sovereignty (Spanish) -- Chavez and Maduro\'s framework for justifying oil nationalization as anti-imperialist sovereignty. The Pentagon equity deal has effectively shattered this framework: the same PDVSA is now signing documents with US energy companies that Chavez nationalized from them in 2007.'}},
+
+  {id:'china1',label:'Nvidia Blackwell Banned;\nUS-China Truce +6mo',region:'china',size:22,hub:true,urgency:5,
+   title:'Nvidia Blackwell Banned from China: Trump Lets AI Chip Law Pass Unsigned; Trade Truce Extended 6 Months',
+   what:'Trump allowed the AI Chip Export Control Act to become law without his signature on December 27, banning Nvidia\'s Blackwell GPU architecture from export to China. China immediately threatened retaliation but simultaneously agreed to extend the US-China trade truce by six months. China also extended its suspension of gallium, germanium, and antimony export restrictions to the US until January 27, 2027 -- strategically timed to expire two days after the USTR Section 301 tariff hearing.',
+   why:'The Blackwell ban is the most significant AI chip restriction since the Biden October 2022 export controls. Nvidia\'s Blackwell represents the state-of-the-art in AI training compute -- banning it means Beijing\'s AI labs fall further behind US frontier models. China\'s simultaneous trade truce extension signals Beijing has calculated that escalating on trade is worse than absorbing the chip restriction and responding asymmetrically through the gallium/germanium supply chain counter-leverage.',
+   data:'Nvidia Blackwell ban: effective December 27, 2026. Nvidia China revenue at risk: est. $15-20B. US-China trade truce extension: 6 months (~June 2027). China gallium/germanium/antimony ban suspension: extended to January 27, 2027. USTR Section 301 hearing: January 25, 2027.',
+   term:{word:'\u82af\u7247\u6218\u4e89',roman:'Xin-pian zhan-zheng',meaning:'Chip war (Mandarin) -- the term Chinese state media and strategic analysts use for the US semiconductor decoupling campaign. It became dominant in Chinese technology discourse after Chris Miller\'s book of the same name was widely circulated among CCP officials; the term has been adopted as confirmation of US hostile intent.'}},
+
+  {id:'china2',label:'PLA Mobilization Law:\n90 Days Active',region:'china',size:16,hub:false,urgency:4,
+   title:'PLA Civil-Military Mobilization Law: 90 Days Active Since October 1; Taiwan Contingency Assessments Updated',
+   what:'China\'s Civil-Military Fusion Mobilization Law, which activated on October 1 (National Day), has been in legal force for 90 days as of December 30. COSCO Shipping\'s 1,500+ vessel fleet, all Chinese civilian ports, and Chinese telecom and satellite operators are now formally subject to PLA requisition without separate authorization. INDOPACOM and Taiwan\'s NSC have updated their contingency assessments since October 1.',
+   why:'The 90-day mark matters for two reasons: operational readiness and normalization. PLA military planners now have 90 days of experience operating under the new legal framework. For international shipping companies, their Chinese business partners are now legally dual-use -- a compliance and insurance question that is quietly restructuring Western shipping companies\' China exposure. COSCO vessel positioning changes in the Pacific are being watched closely by AUKUS intelligence partners.',
+   data:'PLA Mobilization Law: active since October 1 (Day 90, Dec 30). COSCO fleet subject to requisition: 1,500+ vessels. Law scope: shipping, aviation, ports, telecom, satellite. Taiwan Strait average daily commercial shipping: ~430 vessels.',
+   term:{word:'\u52d5\u54e1\u4ee4',roman:'Dong-yuan ling',meaning:'Mobilization order (Traditional Chinese) -- the specific command authority the law empowers military commanders to issue to civilian operators. Taiwan\'s strategic community debates not whether a mobilization order will be issued but under what threshold conditions -- the law has lowered the authorization required from Xi personally to PLA theater command level.'}},
+
+  {id:'china3',label:'PBOC Deflation Trap:\nFed 4.25% Constraint',region:'china',size:14,hub:false,urgency:3,
+   title:'China PBOC Rate Cut Debate: Deflation Deepens in Q4 as Fed at 4.25%; Yuan Depreciation Risk',
+   what:'China\'s PBOC faces an acute policy dilemma entering 2027: PPI has been negative for 30+ consecutive months, property sector NPLs are estimated at 10-14% of total bank lending, and Q4 2026 growth data expected in January shows full-year GDP at approximately 4.6% -- below the 4.5-5% target floor. The PBOC cannot cut rates while the Fed holds at 4.25% because cutting would accelerate yuan depreciation and capital outflows. PBOC Governor Pan Gongsheng has signaled targeted liquidity injections for early 2027.',
+   why:'China\'s deflationary spiral in a high-debt economy (corporate debt/GDP ~165%) creates compounding pressure: deflation raises real debt burdens increasing default risk; defaults weaken bank balance sheets; weakened banks reduce lending; reduced lending deepens deflation. The Fed\'s constraint directly limits China\'s policy space -- monetary policy is the channel through which US rates shape China\'s domestic economy.',
+   data:'China PPI: negative 30+ consecutive months through December 2026. Full-year 2026 GDP estimate: ~4.6% (below 4.5-5% target). PBOC rate: 3.1% (held). Fed rate: 4.0-4.25%. China corporate debt/GDP: ~165%. Property sector NPL ratio: est. 10-14%.',
+   term:{word:'\u6d41\u52d5\u6027\u9677\u9631',roman:'Liudongxing xianjing',meaning:'Liquidity trap (Mandarin) -- Chinese economists are increasingly applying this Keynesian concept to China\'s situation, where PBOC injections fail to stimulate investment because demand expectations are so depressed that businesses prefer to hold cash. Its frequent appearance in PBOC-affiliated research is a signal of genuine policy concern.'}},
+
+  {id:'us1',label:'Fed 4.0-4.25%:\nFOMC Minutes Dec 30',region:'us',size:22,hub:true,urgency:5,
+   title:'Fed Raises to 4.0-4.25%: FOMC Minutes Released December 30; Core PCE 3.4%; January Hike 85% Priced',
+   what:'The FOMC unanimously raised the federal funds rate by 25bps to 4.0-4.25% at its December 8-9 meeting, and the minutes were released December 30. Core PCE inflation for November was 3.4% YoY and 0.2% MoM; headline PCE at 3.8%. Markets price an 85% probability of a further 25bps hike at the January 26-27, 2027 meeting. The S&P 500 finished 2026 up 7%+, Nasdaq up 7%+, Dow up 4%+, despite the tightening cycle.',
+   why:'The December 30 minutes release on the final trading day of 2026 is the last monetary policy data point of the year. The 85% January hike probability means financial conditions will tighten further heading into 2027, compressing emerging market debt service, maintaining dollar strength (pressuring ASEAN currencies and yuan), and keeping mortgage rates above 7%. The S&P\'s strong 2026 performance despite rate hikes reflects AI-driven earnings growth (Q4 expected +29.1%) that has decoupled equity from the rate cycle -- a fragility if AI earnings disappoint in early 2027.',
+   data:'Fed rate: 4.0-4.25% (December 8-9). FOMC minutes: released December 30. Core PCE November: 3.4% YoY, +0.2% MoM. Headline PCE: 3.8%. Jan 2027 hike probability: 85% (market-priced). S&P 500 2026 YTD: +7%+. Q4 S&P earnings growth: +29.1% expected (FactSet).',
+   term:{word:'Dot plot',roman:'DOT plot',meaning:'The FOMC\'s quarterly Summary of Economic Projections -- each member anonymously marks their expected rate path. The December 2026 dot plot showed the median member expecting further hikes in early 2027, contradicting market hopes for cuts and validating the 85% January hike pricing.'}},
+
+  {id:'us2',label:'USTR WTO Reform;\nSection 301 on 14 Economies',region:'us',size:17,hub:false,urgency:3,
+   title:'USTR WTO Reform: "Member-Driven" Push; Section 301 Tariffs Proposed on 14 Economies for Excess Capacity',
+   what:'Deputy USTR Joseph Barloon at the WTO trade policy review in Geneva on December 16 called for a shift to a "more member-driven" WTO, criticizing "pervasive non-market policies" -- coded language primarily targeting China\'s industrial policy. USTR separately proposed Section 301 tariffs of 10-35% on 14 economies for excess capacity in steel, aluminum, solar panels, and EV batteries, with a public hearing on January 25, 2027. China extended its gallium/germanium/antimony ban suspension to January 27 -- two days after the USTR hearing.',
+   why:'The WTO reform push allows the US to frame tariff actions as systemic reform rather than unilateral protectionism. The Section 301 excess capacity tariffs directly target Chinese-led overproduction in green technology sectors undercutting US and European manufacturers. The gallium/germanium suspension expiry two days after the USTR hearing is classic Chinese counter-leverage signaling.',
+   data:'USTR WTO review: December 16, 2026. Section 301 tariff proposal: 10-35% on 14 economies. Targeted sectors: steel, aluminum, solar, EVs. Public hearing: January 25, 2027. China gallium/germanium/antimony ban suspension expires: January 27, 2027.',
+   term:{word:'Non-market economy',roman:'non-MAR-kit eh-KON-oh-mee',meaning:'The US legal designation -- rooted in 1930s trade law -- allowing Commerce to calculate anti-dumping margins using third-country proxy prices rather than Chinese domestic prices. China has sought to remove this designation since joining the WTO in 2001; the USTR reform push aims to create multilateral legitimacy for maintaining it.'}},
+
+  {id:'us3',label:'Cuba Monroe Doctrine:\nStrategic Contradiction',region:'us',size:15,hub:false,urgency:4,
+   title:'Cuba Strikes & Monroe Doctrine: Claiming US Sphere Provides China Cover for Its Own; Latin America Protests',
+   what:'Strategic analysis published December 30 frames the Cuba strikes within Trump\'s December 2025 NSS\'s explicit Monroe Doctrine revival, connecting the Cuba strikes, Venezuela oil deal, Panama canal pressure, and Greenland territorial ambitions into a single strategic narrative. The core identified contradiction: by asserting a Western Hemisphere sphere of influence, the US provides China and Russia with ideological legitimacy to assert their own spheres -- Ukraine (Russia) and Taiwan (China).',
+   why:'Chinese state media has already cited the Cuba strikes as validation of Beijing\'s Taiwan policy, arguing that if the US can conduct military operations in its "near abroad," China has comparable rights in the Taiwan Strait. The Monroe Doctrine revival also strains Latin American partners: Brazil, Mexico, Colombia, and Argentina have all issued diplomatic protests against the Cuba strikes, complicating economic cooperation the US needs to build as an alternative to Chinese investment.',
+   data:'Cuba strikes: December 28, 2026. Monroe Doctrine NSS citation: December 2025. Trump: "may go all the way" on Cuba regime change. Latin American states protesting: Brazil, Mexico, Colombia, Argentina. Chinese state media: cited Cuba strikes as Taiwan precedent.',
+   term:{word:'Esfera de influencia',roman:'es-FEH-rah deh in-floo-EN-see-ah',meaning:'Sphere of influence (Spanish) -- the concept the Monroe Doctrine operationalizes. Latin American foreign ministries use the term critically when discussing US policy; its reappearance in the 2025 NSS is being read across Latin America as a reversion to Cold War-era interventionism.'}},
+
+  {id:'eu1',label:'Ukraine New Year Truce:\n55 Missiles Before Pause',region:'eu',size:22,hub:true,urgency:5,
+   title:'Ukraine: Russia Fires 55 Missiles + 350 Drones December 30; US-Brokered 48-Hour New Year Truce at 2100 GMT',
+   what:'Russia launched approximately 55 missiles (15 ballistic) and ~350 Shahed-type drones across Ukraine on December 30, hitting energy infrastructure and leaving 420,000+ families outside Odesa without electricity. A 14-year-old girl was injured in Kyiv strikes. In Kryvyi Rih, power cuts trapped 223 miners underground; all were subsequently rescued. A US-brokered 48-hour New Year ceasefire was due to begin at 2100 GMT. Approximately 700 POWs are expected to be exchanged by year-end.',
+   why:'The pattern of Russia launching maximum strikes immediately before each ceasefire window is deliberate: it maximizes damage while the opportunity exists, signals that truces are tactical rather than strategic concessions, and tests Ukrainian air defense. Ukraine\'s air force reported downing 310 drones, 38 cruise missiles, and 2 ballistic missiles -- a significant interception rate that still allows substantial damage. The 48-hour truce -- if it holds -- would be the longest since the conflict began.',
+   data:'Russia December 30 strike: ~55 missiles (15 ballistic) + ~350 drones. Ukraine intercepts: 310 drones, 38 cruise missiles, 2 ballistic. Families without electricity (Odesa region): 420,000+. Miners trapped Kryvyi Rih: 223 (all rescued). New Year truce: 48 hours, starts 2100 GMT Dec 30. POW exchange by year-end: ~700.',
+   term:{word:'\u041f\u0435\u0440\u0435\u043c\u0438\u0440\u2019\u044f',roman:'Peh-reh-MYR-ya',meaning:'Ceasefire / truce (Ukrainian) -- Ukrainian media consistently adds "so-called" before this word when reporting Russian violations, expressing public skepticism that any truce will hold. The diminutive form has become internet slang for a ceasefire that lasts only hours.'}},
+
+  {id:'eu2',label:'Russia Kh-101 Over\nFinland; First Since WWII',region:'eu',size:19,hub:false,urgency:4,
+   title:'Russian Kh-101 Cruise Missile Shot Down Over Finland December 26: First Finnish Hostile Fire Since WWII',
+   what:'Finnish fighter jets shot down an object over central Finland on December 26 that President Stubb described as "highly likely" a Russian Kh-101 cruise missile. Stubb said he saw "no reason to believe" it was deliberately aimed at Finland. Finland summoned Russia\'s ambassador and opened a criminal investigation. The shoot-down was the first time Finnish armed forces fired on a hostile target in Finnish territory since WWII. NATO Secretary-General Rutte pledged continued strengthening of the eastern flank.',
+   why:'The Kh-101 incident is symbolically significant: Finland joined NATO in April 2023 specifically because of concerns about Russian military spillover from the Ukraine war -- and four days before the New Year, that worst-case scenario occurred. Stubb\'s careful formulation ("no reason to believe it was deliberate") is diplomatic language designed to avoid invoking Article 5 while maintaining alliance solidarity. It reflects Finland\'s precarious position: too close to the conflict to avoid spillover, too institutionally committed to NATO to minimize the incident.',
+   data:'Finland shoot-down: December 26, 2026. Object: "highly likely" Russian Kh-101 cruise missile. Response: summoned Russia\'s ambassador, criminal investigation opened. First Finnish hostile fire in Finnish territory since: WWII. Kh-101 range: 2,500-5,000km. Distance to Ukrainian front line: ~1,500km.',
+   term:{word:'L\u00e4hialuepuolustus',roman:'LAH-hyah-aloo-eh-PWOH-lus-toos',meaning:'Near-area defense (Finnish) -- Finland\'s military doctrine for threats from Russian territory that are not direct ground invasions. The Kh-101 incident activates this doctrine for the first time in the NATO era; Finnish analysts note the same doctrine previously covered hypothetical nuclear fallout, now must account for wayward cruise missiles.'}},
+
+  {id:'eu3',label:'EU 22nd Russia Sanctions;\nLukoil Asset Sale',region:'eu',size:15,hub:false,urgency:3,
+   title:'EU 22nd Russia Sanctions Package: 160+ Entities, Shadow Fleet, 3-Year Extension; Lukoil International Assets Sale',
+   what:'The European Union adopted its 22nd sanctions package against Russia on December 17, targeting over 160 individuals and entities including shadow-fleet tanker operators and extending all existing sanctions for three years. The UK and Canada simultaneously issued new designations. A US-led international consortium agreed in principle to purchase Lukoil\'s international assets -- a deal that may take up to a year to finalize but signals ongoing fragmentation of Russia\'s global energy infrastructure.',
+   why:'The 22nd package is notable for two firsts: the shadow fleet focus (targeting insurance and registration intermediaries that allowed Russia to continue oil exports despite price caps) and the three-year extension (providing longer-term certainty for European companies adapting supply chains). The Lukoil international asset sale -- if completed -- would be the largest single dismantling of a Russian energy company\'s global footprint since the 2022 invasion.',
+   data:'EU 22nd Russia sanctions package: adopted December 17, 2026. New designations: 160+ individuals/entities. Shadow fleet vessels targeted in this package. Sanctions extension: 3 years. UK + Canada simultaneous designations. Lukoil international asset sale: agreed in principle.',
+   term:{word:'Schattenflotte',roman:'SHAT-ten-FLOT-teh',meaning:'Shadow fleet (German) -- now standard across European languages for the network of aging tankers operating outside Western insurance and regulatory frameworks that Russia uses to export oil above the G7 price cap. The EU 22nd package\'s shadow fleet focus targets intermediary infrastructure rather than vessels themselves -- a legal approach sanctions lawyers describe as potentially more effective.'}},
+
+  {id:'mea1',label:'Iran: Khamenei Killed\nMarch; Dec Sanctions',region:'mea',size:22,hub:true,urgency:4,
+   title:'Iran Post-War December: "Operation Economic Outcast" Tightens; Fordow Inspection Still Stalled',
+   what:'Nine months after US-Israel military strikes on Iran (February 28), which killed Supreme Leader Khamenei (March 1) and triggered retaliatory attacks against Israel and Gulf states, Iran\'s post-war political and economic situation remains unsettled. The US Treasury\'s "Operation Economic Outcast" campaign continues with December designations of 11 individuals, 21 companies, and 2 tankers in Iran\'s oil-trade network. IAEA inspectors\' August request for Fordow enrichment facility access remains unanswered.',
+   why:'"Operation Economic Outcast" is designed to maximize economic pressure while Iran\'s political succession is unresolved, on the theory that maximum pressure can shape who emerges as Iran\'s next political order. The Fordow inspection stall is the nuclear dimension: Iran is using the facility\'s continued inaccessibility as leverage -- Fordow is too deep for Israeli bunker busters and Iran knows it. The year ends with Iran neither militarily defeated nor diplomatically reintegrated.',
+   data:'US-Israel strikes on Iran: February 28, 2026. Khamenei killed: March 1, 2026. "Operation Economic Outcast" December: 11 individuals, 21 companies, 2 tankers. Fordow inspection request: August 2026 (unanswered). Iran interim governance: SNSC collective. Iran oil exports December: est. 1.5-2.0 Mb/d (down from 3.5 Mb/d pre-war).',
+   term:{word:'\u0647\u06cc\u0626\u062a \u062d\u0627\u06a9\u0645\u0647 \u0645\u0648\u0642\u062a',roman:'Hay-at-e haakem-e movaqat',meaning:'Interim governing authority (Farsi) -- the bureaucratic designation for Iran\'s SNSC collective. Western analysts note that "interim" has been in use for nine months without any announced timeline for a permanent successor, raising questions about whether it describes a transition or defers a legitimacy crisis.'}},
+
+  {id:'mea2',label:'Gaza NTC Operational;\n$50B Reconstruction Live',region:'mea',size:17,hub:false,urgency:4,
+   title:'Gaza National Transitional Council: Operational December 2026; $50B Reconstruction First Tranches Disbursed',
+   what:'The Gaza National Transitional Council (NTC) -- established under the July 30-31 Cairo roadmap -- is operational in December 2026, managing governance of Gaza\'s northern districts while Hamas military disarmament proceeds in those areas. First tranches of the $50 billion conditional reconstruction pledge are being disbursed by Qatar and UAE, focused on water, sanitation, and temporary housing. Israeli forces remain deployed in the Philadelphi Corridor -- the main outstanding military-political sticking point.',
+   why:'The Gaza NTC\'s December operational status is the most significant political development in Palestinian governance since Oslo. Its survival through year-end -- despite Israeli coalition opposition from Ben Gvir and Smotrich -- suggests the economic incentive structure ($50B in reconstruction funds) is sufficiently compelling that even parties hostile to Palestinian governance are not willing to collapse it entirely.',
+   data:'Gaza NTC: operational December 2026. Hamas military disarmament: completed in northern Gaza. Reconstruction pledges: $50B (Qatar, UAE, Saudi, EU, US). First disbursements: water, sanitation, temporary housing (Q4 2026). IDF Philadelphi Corridor: continued deployment. Gaza total reconstruction cost: $150-200B (World Bank).',
+   term:{word:'\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0625\u0639\u0645\u0627\u0631',roman:'I\'adat al-i\'mar',meaning:'Reconstruction (Arabic, literally "rebuilding") -- the word that has replaced "ceasefire" as the dominant frame in Arab media coverage of Gaza. Gulf officials use it to emphasize economic normalization over political resolution, which suits Gulf states\' preference for technocratic governance over Palestinian political autonomy.'}},
+
+  {id:'mea3',label:'Syria Off BIS List;\nMENA Sanctions Shift',region:'mea',size:14,hub:false,urgency:3,
+   title:'Syria Removed from BIS Country Groups E and D:5 December 8: Post-Assad Reconstruction Signal',
+   what:'The US Bureau of Industry and Security removed Syria from Country Groups E (embargoed) and D:5 (WMD concern) effective December 8, 2026, following the fall of the Assad regime. This is the first significant sanctions normalization in the Middle East since the Iran war. Cuba remains under full embargo; Iran remains under "Operation Economic Outcast." The shift signals US willingness to use sanctions normalization as a reconstruction incentive for post-conflict MENA states that align with US interests.',
+   why:'Syria\'s BIS delisting is simultaneously a humanitarian signal (reconstruction companies can now engage without export license restrictions) and a geopolitical template: the US is showing post-conflict MENA states that cooperation yields tangible economic benefits. The juxtaposition -- Syria normalized, Cuba embargoed, Iran under "Economic Outcast" -- reveals the selective logic of US sanctions policy: calibrated to political alignment, not humanitarian need.',
+   data:'Syria BIS removal: December 8, 2026 (Groups E and D:5). Previous BIS status: embargoed since 2004. Syria post-Assad government: HTS-led interim administration. Gulf state reconstruction pledges for Syria: est. $20-30B. EU Syria sanctions: partially lifted November 2026.',
+   term:{word:'\u0628\u0627\u0628 \u0645\u0641\u062a\u0648\u062d',roman:'Baab maftooh',meaning:'Opened door (Arabic) -- the phrase Arab media used for Syria\'s BIS delisting, signaling a path to economic rehabilitation. Syrian economists are cautiously optimistic but note that insurance and financial sector restrictions (not BIS-related) remain significant barriers to commercial reconstruction investment.'}},
+
+  {id:'gl1',label:'Oil Year-End $95-97;\nIran War Premium Structural',region:'global',size:22,hub:true,urgency:4,
+   title:'Oil Markets Year-End 2026: Brent $95-97/bbl; Iran War Premium Structural; Shadow Fleet Under Pressure',
+   what:'Brent crude ends 2026 in the $95-97/barrel range, elevated by the structural Iran war premium that has persisted since the February 28 US-Israel strikes and Khamenei\'s death on March 1. The EU 22nd sanctions package\'s shadow fleet focus adds incremental pressure on Russia\'s export volumes. OPEC+ maintained production restraint throughout 2026. US crude production reached a record ~14.2 million barrels per day, partially offsetting Iran\'s output reduction but not eliminating the geopolitical risk premium.',
+   why:'The $95-97 Brent price at year-end represents the market\'s settled assessment of the new geopolitical oil risk architecture: Iran at reduced capacity (est. 1.5-2.0 Mb/d, down from 3.5 Mb/d pre-war), Hormuz conditionally open under US-IRGC deconfliction, Russia shadow fleet under increasing sanction pressure, and OPEC+ disciplined. The risk premium (estimated $15-20/bbl above pre-war trajectory) is structural rather than transient and will persist as long as Iran\'s governance remains unsettled.',
+   data:'Brent crude year-end 2026: ~$95-97/bbl. Iran post-war export reduction: 3.5 Mb/d pre-war → 1.5-2.0 Mb/d December. Geopolitical risk premium estimate: $15-20/bbl. US crude production: ~14.2 Mb/d (record). OPEC+ target: maintained restraint.',
+   term:{word:'Geopolitical risk premium',roman:'jee-oh-po-LIT-ih-kul RISK PREE-me-um',meaning:'The additional price above fundamental supply-demand equilibrium that oil markets charge to compensate for the probability of further geopolitical supply disruptions. Estimated at $15-20/bbl in December 2026; commodity traders debate whether the premium is structural (permanent feature of the new risk architecture) or will deflate when Iran\'s governance stabilizes.'}},
+
+  {id:'gl2',label:'Global Sanctions Economy:\nParallel System Growing',region:'global',size:16,hub:false,urgency:3,
+   title:'Year-End Global Sanctions Economy: 22 EU Russia Packages + Iran "Economic Outcast" + Cuba Embargo; mBridge Grows',
+   what:'2026 ends with the most extensive simultaneous multi-country sanctions architecture in history: 22 EU packages against Russia (targeting 2,000+ individuals/entities), US "Operation Economic Outcast" against Iran, full US embargo on Cuba with December additions, ongoing Russia oil price cap enforcement with shadow fleet targeting, and China warned against gallium/germanium export bans. The sanctions regime has created what economists call a "parallel global economy" -- alternative payment systems handling an estimated $300-400B in annual trade outside SWIFT.',
+   why:'The proliferation of sanctions and simultaneous growth of sanctions evasion infrastructure is the defining economic architecture story of 2026. mBridge -- the multi-CBDC platform connecting China, UAE, Hong Kong, Thailand, and Saudi Arabia -- processed its first significant cross-border transaction volumes this year, reducing targeted countries\' SWIFT exposure. The "parallel economy" is not yet large enough to fully replace Western financial infrastructure, but its existence means sanctions are becoming progressively less effective per dollar of diplomatic effort.',
+   data:'EU Russia sanctions packages: 22 (designations: 2,000+ individuals/entities). US Iran "Economic Outcast" December: 11 individuals, 21 companies, 2 tankers. Cuba December 2026 additions: 11 entities, 5 individuals. mBridge participants: China, UAE, Hong Kong, Thailand, Saudi Arabia. Parallel economy volume estimate: $300-400B/year.',
+   term:{word:'mBridge',roman:'em-BRIDJ',meaning:'Multiple Central Bank Digital Currency Bridge -- the BIS Innovation Hub project enabling cross-border CBDC settlements. In 2026 it processed its first substantial transaction volumes for China-UAE-Saudi Arabia trade, reducing SWIFT reliance. Western sanctions architects describe mBridge as the most significant threat to sanctions effectiveness in a decade.'}},
+
+  {id:'gl3',label:'AI Chip War 2026:\nBlackwell Banned, Gap Widens',region:'global',size:15,hub:false,urgency:4,
+   title:'AI Chip War Year-End: Blackwell Banned; Nvidia China Revenue at Risk; US-China AI Capability Gap Widening',
+   what:'The Nvidia Blackwell GPU ban (effective December 27) is the capstone of a year of escalating AI chip restrictions. China\'s response -- extending gallium/germanium/antimony restrictions to January 27, 2027, threatening chip retaliation -- is calibrated to avoid a full trade war while maintaining leverage. TSMC\'s Arizona fab commenced production in Q1 2026, reducing (but not eliminating) Taiwan fab concentration risk. FactSet expects S&P 500 Q4 earnings growth of 29.1%, heavily driven by US AI sector companies.',
+   why:'The Blackwell ban\'s long-term significance is widening the US-China AI capability gap. China\'s AI labs -- approaching GPT-4-level performance using H100-equivalent chips -- will now compete with US frontier models using older architectures or Huawei Ascend chips estimated at two to three generations behind Blackwell. The strategic implication: the AI capability gap (currently 2-3 years) widens to 4-6 years if China cannot source comparable compute, with direct implications for PLA AI-enabled military systems.',
+   data:'Nvidia Blackwell ban: December 27, 2026. Nvidia China revenue at risk: est. $15-20B/year. TSMC Arizona fab: production commenced Q1 2026. China Huawei Ascend generation gap vs Blackwell: est. 2-3 generations. S&P 500 Q4 earnings growth: +29.1% expected (FactSet, AI-driven). US-China AI capability gap estimate: 2-3 years (widening with Blackwell ban).',
+   term:{word:'\u7b97\u529b\u4e3b\u6743',roman:'Suan-li zhu-quan',meaning:'Compute sovereignty (Mandarin) -- Xi Jinping\'s framing for China\'s strategic goal of achieving independent AI compute infrastructure, used in a Politburo study session in June 2026. Following the Blackwell ban, China\'s "compute sovereignty" aspiration is measurably further from reality; the gap between aspiration and capability is the defining tension in China\'s AI strategy.'}}
+];
+const EDGES=[
+  ['theme','eu1',2],['theme','us1',2],['theme','china1',2],['theme','sea1',2],
+  ['theme','la1',2],['theme','mea1',1],['theme','gl1',1],['theme','gl3',1],
+  ['eu1','eu2',2],['eu1','eu3',2],['eu2','eu3',1],['eu1','gl1',1],['eu1','gl2',1],
+  ['sea1','oc1',2],['sea1','china1',2],['sea1','china2',1],['sea1','us1',1],
+  ['oc1','china2',1],['oc2','oc1',1],['oc3','oc1',1],
+  ['la1','us3',2],['la1','la2',2],['la1','la3',1],['us3','mea1',1],
+  ['china1','gl3',2],['china1','us2',1],['china1','china3',1],['china2','sea1',1],
+  ['gl1','mea1',2],['gl1','eu3',1],['gl1','la3',1],
+  ['us1','china3',1],['us1','gl3',1],['us1','gl1',1],
+  ['gl2','eu3',2],['gl2','mea1',2],['gl2','la2',1],['gl2','mea3',1],
+  ['mea1','mea2',1],['mea1','mea3',1],
+  ['sea3','sea2',1],['sea2','oc1',1],
+  ['us2','china1',1],['us2','gl2',1],
+  ['mea2','gl2',1],['mea3','mea2',1],
+  ['china3','gl1',1],['la3','la1',1],['la3','gl1',1],
+  ['us3','la1',2],['eu2','gl2',1]
+];
+
+// ══ HELPERS ══════════════════════════════════════════════════════════════
+const COL={theme:'#f59e0b',sea:'#34d399',oceania:'#22d3ee',latam:'#a3e635',china:'#f87171',us:'#60a5fa',eu:'#a78bfa',mea:'#fb923c',global:'#38bdf8'};
+const RLBL={theme:'Overarching Theme',sea:'SE Asia & Thailand',oceania:'Oceania & Pacific',latam:'Latin America',china:'China & Greater China',us:'US & N. America',eu:'Europe',mea:'Middle East & Africa',global:'Global / Cross-border'};
+const RORD=['theme','sea','oceania','latam','china','us','eu','mea','global'];
+const NM={}; NODES.forEach(n=>NM[n.id]=n);
+function c(r){return COL[r]||'#888'}
+function ns(p,tag,a={}){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));p.appendChild(e);return e}
+function conn(id){const s=new Set();EDGES.forEach(([a,b])=>{if(a===id)s.add(b);if(b===id)s.add(a)});return[...s]}
+
+// ══ LEGEND ══════════════════════════════════════════════════════════════
+const legEl=document.getElementById('legend');
+RORD.forEach(r=>{
+  const d=document.createElement('div');d.className='leg';d.dataset.r=r;
+  d.innerHTML=`<span class="leg-dot" style="background:${c(r)}"></span>${RLBL[r]}`;
+  d.addEventListener('click',()=>{d.classList.toggle('off');filterRegion(r,d.classList.contains('off'))});
+  legEl.appendChild(d);
+});
+document.getElementById('dlabel').textContent=`${DIGEST_DATE} · auto-updated daily`;
+
+// ══ STATE ════════════════════════════════════════════════════════════════
+let curView='graph',selId=null;
+let gvx=0,gvy=0,gvs=1;
+let mvx=0,mvy=0,mvs=1;
+const hidR=new Set();
+const tlCards={};
+
+// ══ VIEW SWITCHING ═══════════════════════════════════════════════════════
+document.querySelectorAll('.vtab').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.vtab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    curView=btn.dataset.v;
+    document.getElementById('vgraph').classList.toggle('hidden',curView!=='graph');
+    document.getElementById('vtimeline').classList.toggle('hidden',curView!=='timeline');
+    document.getElementById('vmap').classList.toggle('hidden',curView!=='map');
+    document.getElementById('gctrl').style.display=curView==='graph'?'':'none';
+    if(curView==='timeline')buildTimeline();
+    if(curView==='map')buildMap();
+    deselectAll();
+  });
+});
+
+// ══ STARFIELD ════════════════════════════════════════════════════════════
+(()=>{const c=document.getElementById('stars');c.width=window.innerWidth;c.height=window.innerHeight;const x=c.getContext('2d');for(let i=0;i<200;i++){x.beginPath();x.arc(Math.random()*c.width,Math.random()*c.height,Math.random()*.9,0,Math.PI*2);x.fillStyle=`rgba(255,255,255,${Math.random()*.3+.04})`;x.fill()}})();
+
+// ══ GRAPH VIEW ═══════════════════════════════════════════════════════════
+const GPOS={
+  theme:  {fx:.50,fy:.46},
+  sea1:   {fx:.80,fy:.38}, sea2:  {fx:.72,fy:.44}, sea3:  {fx:.68,fy:.30},
+  oc1:    {fx:.90,fy:.68}, oc2:   {fx:.93,fy:.60}, oc3:   {fx:.95,fy:.74},
+  la1:    {fx:.20,fy:.65}, la2:   {fx:.14,fy:.77}, la3:   {fx:.27,fy:.69},
+  china1: {fx:.68,fy:.18}, china2:{fx:.80,fy:.12}, china3:{fx:.58,fy:.28},
+  us1:    {fx:.18,fy:.22}, us2:   {fx:.29,fy:.32}, us3:   {fx:.13,fy:.38},
+  eu1:    {fx:.40,fy:.22}, eu2:   {fx:.30,fy:.14}, eu3:   {fx:.47,fy:.12},
+  mea1:   {fx:.57,fy:.74}, mea2:  {fx:.46,fy:.66}, mea3:  {fx:.42,fy:.84},
+  gl1:    {fx:.34,fy:.52}, gl2:   {fx:.23,fy:.46}, gl3:   {fx:.38,fy:.64},
+};
+let GW=0,GH=0;
+function gpx(n){return GPOS[n.id].fx*GW}
+function gpy(n){return GPOS[n.id].fy*GH}
+
+function buildGraph(){
+  GW=document.getElementById('vgraph').clientWidth;
+  GH=document.getElementById('vgraph').clientHeight;
+  const ge=document.getElementById('ge'),gn=document.getElementById('gn');
+  ge.innerHTML='';gn.innerHTML='';
+
+  EDGES.forEach(([a,b,str,lbl])=>{
+    const na=NM[a],nb=NM[b];if(!na||!nb)return;
+    const x1=gpx(na),y1=gpy(na),x2=gpx(nb),y2=gpy(nb);
+    const sd=(a+b).split('').reduce((s,c)=>s+c.charCodeAt(0),0);
+    const mx=(x1+x2)/2+(((sd*3)%100)/100-.5)*45;
+    const my=(y1+y2)/2+(((sd*7)%100)/100-.5)*45;
+    const path=ns(ge,'path',{d:`M${x1},${y1} Q${mx},${my} ${x2},${y2}`,
+      class:`edge${str===2?' strong':''}`,stroke:c(na.region),'stroke-width':'1.6',
+      'data-a':a,'data-b':b});
+    if(lbl){
+      const t=.5,tx=(1-t)**2*x1+2*(1-t)*t*mx+t**2*x2,ty=(1-t)**2*y1+2*(1-t)*t*my+t**2*y2;
+      const tg=ns(ge,'text',{x:tx,y:ty-4,class:'elabel','data-e':`${a}-${b}`});
+      lbl.split('\n').forEach((ln,i)=>{const ts=ns(tg,'tspan',{x:tx,dy:i?'11':'0'});ts.textContent=ln;tg.appendChild(ts)});
+    }
+  });
+
+  NODES.forEach(n=>{
+    const g=ns(gn,'g',{class:'node-g','data-id':n.id});
+    g.setAttribute('transform',`translate(${gpx(n)},${gpy(n)})`);
+    if(n.hub){ns(g,'circle',{r:n.size+14,fill:c(n.region),'fill-opacity':'0',class:'node-ring',stroke:c(n.region),'stroke-width':'1.5'})}
+    ns(g,'circle',{r:n.size+9,fill:c(n.region),'fill-opacity':n.hub?'0.13':'0.07',class:n.hub?'hhalo':''});
+    ns(g,'circle',{r:n.size,fill:c(n.region),'fill-opacity':n.hub?'0.22':'0.16',stroke:c(n.region),'stroke-width':n.hub?'2.5':'1.5',class:'ncirc',style:`color:${c(n.region)}`});
+    ns(g,'circle',{r:n.hub?8:4,fill:c(n.region),opacity:'0.95'});
+    const lines=n.label.split('\n');
+    const lbl=ns(g,'text',{class:`nlabel${n.hub?' hub':''}`,y:n.size+14});
+    lines.forEach((ln,i)=>{const ts=ns(lbl,'tspan',{x:'0',dy:i?'12':'0'});ts.textContent=ln;lbl.appendChild(ts)});
+    g.appendChild(lbl);
+    g.addEventListener('click',()=>selectNode(n.id));
+  });
+  applyGV();
+}
+
+let gdrag=false,gds={x:0,y:0},gvs0={x:0,y:0};
+const gvEl=document.getElementById('vgraph');
+gvEl.addEventListener('mousedown',e=>{if(e.target.closest('.node-g'))return;gdrag=true;gds={x:e.clientX,y:e.clientY};gvs0={x:gvx,y:gvy}});
+window.addEventListener('mousemove',e=>{if(!gdrag)return;gvx=gvs0.x+(e.clientX-gds.x)/gvs;gvy=gvs0.y+(e.clientY-gds.y)/gvs;applyGV()});
+window.addEventListener('mouseup',()=>{gdrag=false});
+gvEl.addEventListener('wheel',e=>{e.preventDefault();gvs=Math.max(.35,Math.min(3,gvs*(e.deltaY<0?1.12:.89)));applyGV()},{passive:false});
+document.getElementById('gzin').addEventListener('click',()=>{gvs=Math.min(3,gvs*1.2);applyGV()});
+document.getElementById('gzout').addEventListener('click',()=>{gvs=Math.max(.35,gvs/1.2);applyGV()});
+document.getElementById('greset').addEventListener('click',()=>{gvx=0;gvy=0;gvs=1;applyGV()});
+function applyGV(){const t=`translate(${gvx*gvs},${gvy*gvs}) scale(${gvs})`;document.getElementById('ge').setAttribute('transform',t);document.getElementById('gn').setAttribute('transform',t)}
+
+// ══ MAP VIEW ═════════════════════════════════════════════════════════════
+
+// Simplified continent outlines [lon, lat]
+const LANDS=[
+  // North America
+  [[-168,72],[-140,72],[-95,74],[-78,74],[-63,47],[-55,46],[-73,24],[-90,16],[-85,10],[-77,8],[-80,8],[-80,12],[-83,10],[-90,16],[-97,20],[-112,30],[-117,32],[-120,34],[-126,48],[-124,50],[-130,56],[-140,60],[-155,60],[-168,72]],
+  // Greenland
+  [[-73,83],[-20,83],[-15,72],[-25,62],[-45,60],[-65,60],[-68,65],[-73,83]],
+  // Iceland
+  [[-24,66],[-14,66],[-13,64],[-22,63],[-24,64],[-24,66]],
+  // South America
+  [[-80,12],[-62,12],[-52,5],[-50,0],[-35,-5],[-35,-10],[-40,-23],[-52,-33],[-65,-55],[-68,-55],[-75,-50],[-78,-40],[-78,-30],[-72,-18],[-75,-10],[-78,0],[-77,8],[-80,8],[-80,12]],
+  // Europe (mainland)
+  [[-10,36],[-5,36],[0,40],[5,43],[10,44],[14,38],[18,40],[22,38],[28,41],[33,37],[36,42],[30,60],[25,65],[20,70],[15,70],[10,63],[5,58],[0,58],[-5,60],[-8,54],[-5,50],[-5,44],[-2,44],[-2,40],[-6,37],[-10,36]],
+  // UK
+  [[-5,50],[-2,50],[2,51],[2,52],[-1,55],[-4,57],[-5,58],[-6,57],[-4,54],[-3,52],[-5,50]],
+  // Scandinavia (simplified)
+  [[4,58],[8,58],[10,55],[12,56],[16,56],[18,59],[20,63],[25,70],[28,72],[20,71],[15,70],[10,63],[5,58],[4,58]],
+  // Africa
+  [[-5,37],[10,38],[20,38],[30,32],[37,22],[43,12],[50,12],[42,11],[38,8],[35,2],[40,-12],[35,-25],[30,-31],[28,-35],[18,-35],[15,-35],[12,-17],[9,-4],[5,5],[1,5],[-5,5],[-15,10],[-17,15],[-5,37]],
+  // Madagascar
+  [[44,-12],[50,-16],[50,-25],[44,-25],[44,-12]],
+  // Asia (mainland, simplified)
+  [[28,42],[37,22],[43,12],[50,14],[57,24],[60,22],[70,20],[80,22],[85,28],[90,23],[95,22],[100,23],[105,18],[110,10],[110,0],[120,-10],[128,-2],[130,5],[130,10],[135,35],[145,44],[145,52],[140,60],[130,65],[100,70],[70,72],[60,73],[50,70],[30,73],[25,65],[28,55],[30,42],[28,42]],
+  // Japan (simplified)
+  [[130,42],[132,38],[135,34],[137,36],[141,42],[140,44],[130,42]],
+  // Korean peninsula
+  [[126,34],[130,35],[130,38],[127,38],[126,37],[126,34]],
+  // Taiwan
+  [[120,23],[122,24],[122,25],[120,25],[120,23]],
+  // Philippines (simplified)
+  [[118,18],[122,18],[126,8],[118,8],[118,18]],
+  // Indonesia (simplified)
+  [[95,-5],[105,-5],[115,-8],[125,-8],[140,-8],[140,-5],[125,-4],[105,-2],[95,-2],[95,-5]],
+  // Australia
+  [[114,-32],[120,-35],[130,-35],[150,-38],[155,-28],[150,-20],[140,-18],[138,-14],[130,-14],[120,-20],[114,-32]],
+  // New Zealand (simplified)
+  [[168,-46],[175,-38],[172,-36],[170,-38],[168,-46]],
+  // Antarctica (simplified)
+  [[-180,-70],[180,-70],[180,-90],[-180,-90],[-180,-70]],
+];
+
+let MW=0,MH=0;
+// Map projection: equirectangular with slight y adjustment
+function eqr(lon,lat){
+  const ox=0,oy=0;
+  const x=(lon+180)/360*(MW);
+  const y=(90-lat)/180*(MH);
+  return [x+ox,y+oy];
+}
+// Inverse
+function eqrInv(x,y){
+  return [(x/MW)*360-180, 90-(y/MH)*180];
+}
+
+function buildMap(){
+  const wrap=document.getElementById('map-wrap');
+  MW=wrap.clientWidth; MH=wrap.clientHeight;
+
+  const grid=document.getElementById('map-grid');
+  const land=document.getElementById('map-land');
+  const arcs=document.getElementById('map-arcs');
+  const mnodes=document.getElementById('map-nodes');
+  grid.innerHTML=''; land.innerHTML=''; arcs.innerHTML=''; mnodes.innerHTML='';
+
+  // Graticule — every 30°
+  for(let lon=-180;lon<=180;lon+=30){
+    const [x1]=eqr(lon,-89);const [,y1]=eqr(lon,-89);
+    const [x2]=eqr(lon,89); const [,y2]=eqr(lon,89);
+    ns(grid,'line',{x1,y1,x2,y2,class:'graticule'});
+    if(lon>-180&&lon<180){
+      const t=ns(grid,'text',{x:x1+2,y:MH/2+10,fill:'rgba(255,255,255,.15)',
+        'font-size':'8','pointer-events':'none'});
+      t.textContent=`${lon}°`;
+    }
+  }
+  for(let lat=-60;lat<=90;lat+=30){
+    const [x1,y1]=eqr(-180,lat);const [x2]=eqr(180,lat);
+    ns(grid,'line',{x1,y1,x2,y2:y1,class:'graticule'});
+    const t=ns(grid,'text',{x:4,y:y1,fill:'rgba(255,255,255,.15)',
+      'font-size':'8','dominant-baseline':'middle','pointer-events':'none'});
+    t.textContent=`${lat>0?'+':''}${lat}°`;
+  }
+
+  // Ocean background
+  const ocean=ns(land,'rect',{x:0,y:0,width:MW,height:MH,fill:'#060a16'});
+
+  // Continent polygons
+  LANDS.forEach(pts=>{
+    const d=pts.map((p,i)=>{const [x,y]=eqr(p[0],p[1]);return`${i?'L':'M'}${x.toFixed(1)},${y.toFixed(1)}`}).join(' ')+'Z';
+    ns(land,'path',{d,class:'land'});
+  });
+
+  // Equator line
+  const [ex1,ey]=eqr(-180,0); const [ex2]=eqr(180,0);
+  ns(land,'line',{x1:ex1,y1:ey,x2:ex2,y2:ey,stroke:'rgba(255,255,255,.08)','stroke-width':'1','stroke-dasharray':'4 4'});
+
+  // Arcs
+  EDGES.forEach(([a,b,str])=>{
+    const ga=GEO[a],gb=GEO[b];if(!ga||!gb)return;
+    const [x1,y1]=eqr(ga[0],ga[1]);
+    const [x2,y2]=eqr(gb[0],gb[1]);
+    const mx=(x1+x2)/2, my=(y1+y2)/2-Math.sqrt((x2-x1)**2+(y2-y1)**2)*.25;
+    const arc=ns(arcs,'path',{
+      d:`M${x1},${y1} Q${mx},${my} ${x2},${y2}`,
+      class:`marc vis${str===2?' strong':''}`,
+      stroke:c(NM[a].region),'stroke-width':str===2?'1.8':'1.2',
+      'data-a':a,'data-b':b
+    });
+  });
+
+  // Nodes
+  NODES.forEach(n=>{
+    const geo=GEO[n.id];if(!geo)return;
+    const [px,py]=eqr(geo[0],geo[1]);
+    const r=n.hub?14:n.size*.55+3;
+    const g=ns(mnodes,'g',{class:'mnode','data-id':n.id,transform:`translate(${px},${py})`});
+
+    // pulse ring
+    ns(g,'circle',{r:r+6,fill:c(n.region),class:'mpulse'});
+    // glow halo
+    ns(g,'circle',{r:r+4,fill:c(n.region),'fill-opacity':n.hub?'0.14':'0.07'});
+    // main
+    ns(g,'circle',{r,fill:c(n.region),'fill-opacity':n.hub?'0.25':'0.2',
+      stroke:c(n.region),'stroke-width':n.hub?'2.5':'1.5',class:'mcirc'});
+    // dot
+    ns(g,'circle',{r:n.hub?5:3,fill:c(n.region),'opacity':'0.95'});
+
+    // urgency arc
+    if(n.urgency>=4){
+      const ur=r+2,sweep=n.urgency/5;
+      const sx=Math.cos(-Math.PI/2)*ur,sy=Math.sin(-Math.PI/2)*ur;
+      const ex=Math.cos(-Math.PI/2+sweep*Math.PI*2)*ur,ey=Math.sin(-Math.PI/2+sweep*Math.PI*2)*ur;
+      const large=sweep>.5?1:0;
+      ns(g,'path',{d:`M${sx},${sy} A${ur},${ur} 0 ${large},1 ${ex},${ey}`,
+        fill:'none',stroke:'rgba(255,255,255,.55)','stroke-width':'2','stroke-linecap':'round','pointer-events':'none'});
+    }
+
+    // label
+    const lines=n.label.split('\n').slice(0,2);
+    const lbl=ns(g,'text',{class:`mlabel${n.hub?' hub':''}`,y:r+12});
+    lines.forEach((ln,i)=>{const ts=ns(lbl,'tspan',{x:'0',dy:i?'11':'0'});ts.textContent=ln;lbl.appendChild(ts)});
+    g.appendChild(lbl);
+
+    g.addEventListener('click',()=>selectNode(n.id));
+  });
+
+  applyMV();
+}
+
+// Map pan/zoom
+let mdrag=false,mds={x:0,y:0},mvs0={x:0,y:0};
+const mapWrap=document.getElementById('map-wrap');
+mapWrap.addEventListener('mousedown',e=>{
+  if(e.target.closest('.mnode'))return;
+  mdrag=true;mds={x:e.clientX,y:e.clientY};mvs0={x:mvx,y:mvy};
+});
+window.addEventListener('mousemove',e=>{
+  if(!mdrag)return;
+  mvx=mvs0.x+(e.clientX-mds.x)/mvs;
+  mvy=mvs0.y+(e.clientY-mds.y)/mvs;
+  applyMV();
+});
+window.addEventListener('mouseup',()=>{mdrag=false});
+mapWrap.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const f=e.deltaY<0?1.15:.87;
+  mvs=Math.max(.5,Math.min(6,mvs*f));
+  applyMV();
+},{passive:false});
+document.getElementById('mzin').addEventListener('click',()=>{mvs=Math.min(6,mvs*1.2);applyMV()});
+document.getElementById('mzout').addEventListener('click',()=>{mvs=Math.max(.5,mvs/1.2);applyMV()});
+document.getElementById('mreset').addEventListener('click',()=>{mvx=0;mvy=0;mvs=1;applyMV()});
+function applyMV(){document.getElementById('map-g').setAttribute('transform',`translate(${mvx*mvs},${mvy*mvs}) scale(${mvs})`)}
+
+// ══ TIMELINE VIEW ════════════════════════════════════════════════════════
+function buildTimeline(){
+  const cols=document.getElementById('tl-cols');
+  const svg=document.getElementById('tl-svg');
+  cols.innerHTML=''; svg.innerHTML='';
+  Object.keys(tlCards).forEach(k=>delete tlCards[k]);
+
+  ['sea','oceania','latam','china','us','eu','mea','global'].forEach((r,ci)=>{
+    const col=document.createElement('div');
+    col.className='tcol';col.dataset.r=r;
+    const hdr=document.createElement('div');
+    hdr.className='tcol-hdr';hdr.style.cssText=`color:${c(r)};border-bottom-color:${c(r)}`;
+    hdr.textContent=RLBL[r];col.appendChild(hdr);
+
+    if(ci===0){
+      const th=NM['theme'];
+      const card=makeTCard(th);card.style.borderColor=c('theme');
+      col.appendChild(card);tlCards['theme']=card;
+    }
+
+    NODES.filter(n=>n.region===r).sort((a,b)=>(b.urgency||0)-(a.urgency||0)).forEach(n=>{
+      const card=makeTCard(n);col.appendChild(card);tlCards[n.id]=card;
+    });
+    cols.appendChild(col);
+  });
+
+  requestAnimationFrame(()=>requestAnimationFrame(drawTLEdges));
+}
+
+function makeTCard(n){
+  const card=document.createElement('div');
+  card.className='tcard';card.dataset.id=n.id;
+  card.style.borderLeftColor=c(n.region);
+  card.innerHTML=`<div class="tcard-lbl"><span class="tc-dot" style="background:${c(n.region)}"></span><span>${n.label.replace(/\n/g,' ')}</span></div><div class="tcard-data">${n.data.split('.')[0]}.</div>`;
+  card.addEventListener('click',()=>selectNode(n.id));
+  return card;
+}
+
+function drawTLEdges(){
+  const svg=document.getElementById('tl-svg');
+  svg.innerHTML='';
+  const base=document.getElementById('tl-cols').getBoundingClientRect();
+  const scroll=document.getElementById('tl-cols').scrollTop;
+
+  EDGES.forEach(([a,b,str])=>{
+    const ca=tlCards[a],cb=tlCards[b];if(!ca||!cb)return;
+    const ra=ca.getBoundingClientRect(),rb=cb.getBoundingClientRect();
+    const x1=ra.right-base.left,y1=(ra.top+ra.bottom)/2-base.top+scroll;
+    const x2=rb.left-base.left, y2=(rb.top+rb.bottom)/2-base.top+scroll;
+    if(Math.abs(x1-x2)<5)return;
+    const cx=(x1+x2)/2;
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',`M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}`);
+    p.setAttribute('class',`tl-edge${str===2?' strong':''}`);
+    p.setAttribute('stroke',c(NM[a].region));
+    p.setAttribute('data-a',a);p.setAttribute('data-b',b);
+    svg.appendChild(p);
+  });
+}
+document.getElementById('tl-cols').addEventListener('scroll',()=>{if(curView==='timeline')drawTLEdges()});
+
+// ══ SELECTION & PANEL ════════════════════════════════════════════════════
+function selectNode(id){
+  if(selId===id){deselectAll();return}
+  selId=id;
+  const node=NM[id];
+  const linked=new Set(conn(id));
+
+  // graph
+  document.querySelectorAll('.node-g').forEach(g=>{
+    const nid=g.dataset.id;g.classList.remove('dim','sel');
+    if(nid===id)g.classList.add('sel');
+    else if(!linked.has(nid))g.classList.add('dim');
+  });
+  document.querySelectorAll('.edge').forEach(e=>{
+    const a=e.getAttribute('data-a'),b=e.getAttribute('data-b');
+    e.classList.remove('hl','dim');
+    if(a===id||b===id)e.classList.add('hl');else e.classList.add('dim');
+  });
+  document.querySelectorAll('.elabel').forEach(el=>{
+    const e=el.getAttribute('data-e')||'';
+    el.classList.toggle('hl',e.startsWith(id+'-')||e.endsWith('-'+id));
+  });
+
+  // map
+  document.querySelectorAll('.mnode').forEach(g=>{
+    const nid=g.dataset.id;g.classList.remove('dim','sel');
+    if(nid===id)g.classList.add('sel');
+    else if(!linked.has(nid))g.classList.add('dim');
+  });
+  document.querySelectorAll('.marc').forEach(e=>{
+    const a=e.getAttribute('data-a'),b=e.getAttribute('data-b');
+    e.classList.remove('hl','dim');
+    if(a===id||b===id)e.classList.add('hl');else e.style.opacity='.06';
+  });
+
+  // timeline
+  Object.entries(tlCards).forEach(([nid,card])=>{
+    card.classList.remove('sel','dim');
+    if(nid===id)card.classList.add('sel');
+    else if(!linked.has(nid))card.classList.add('dim');
+  });
+  document.querySelectorAll('.tl-edge').forEach(e=>{
+    const a=e.getAttribute('data-a'),b=e.getAttribute('data-b');
+    e.classList.remove('hl');
+    if(a===id||b===id)e.classList.add('hl');else e.style.opacity='.05';
+  });
+
+  // panel
+  const clr=c(node.region);
+  document.getElementById('ptag').textContent=RLBL[node.region];
+  document.getElementById('ptag').style.cssText=`background:${clr}18;color:${clr};border:1px solid ${clr}44`;
+  document.getElementById('ptitle').textContent=node.title;
+  document.getElementById('pwhat').textContent=node.what;
+  document.getElementById('pwhy').textContent=node.why;
+  document.getElementById('pdata').textContent=node.data;
+  const termObj=node.term;
+  document.getElementById('pterm').textContent=typeof termObj==='object'
+    ? `${termObj.word} (${termObj.roman}) — ${termObj.meaning}`
+    : termObj;
+  const chips=document.getElementById('pchips');chips.innerHTML='';
+  conn(id).forEach(cid=>{
+    const cn=NM[cid];const chip=document.createElement('span');
+    chip.className='chip';chip.textContent=cn.label.replace(/\n/g,' ');
+    chip.style.borderColor=c(cn.region)+'66';
+    chip.addEventListener('click',()=>selectNode(cid));
+    chips.appendChild(chip);
+  });
+  document.getElementById('panel').classList.add('open');
+}
+
+function deselectAll(){
+  selId=null;
+  document.querySelectorAll('.node-g').forEach(g=>g.classList.remove('dim','sel'));
+  document.querySelectorAll('.edge').forEach(e=>{e.classList.remove('hl','dim');e.style.opacity=''});
+  document.querySelectorAll('.elabel').forEach(el=>el.classList.remove('hl'));
+  document.querySelectorAll('.mnode').forEach(g=>g.classList.remove('dim','sel'));
+  document.querySelectorAll('.marc').forEach(e=>{e.classList.remove('hl');e.style.opacity=''});
+  Object.values(tlCards).forEach(c=>{c.classList.remove('sel','dim')});
+  document.querySelectorAll('.tl-edge').forEach(e=>{e.classList.remove('hl');e.style.opacity=''});
+  document.getElementById('panel').classList.remove('open');
+}
+document.getElementById('xbtn').addEventListener('click',deselectAll);
+
+function filterRegion(r,hide){
+  if(hide)hidR.add(r);else hidR.delete(r);
+  document.querySelectorAll('.node-g').forEach(g=>{const n=NM[g.dataset.id];if(n)g.style.visibility=hidR.has(n.region)?'hidden':''});
+  document.querySelectorAll('.mnode').forEach(g=>{const n=NM[g.dataset.id];if(n)g.style.visibility=hidR.has(n.region)?'hidden':''});
+}
+
+// ══ INIT & RESIZE ════════════════════════════════════════════════════════
+window.addEventListener('resize',()=>{
+  buildGraph();
+  if(curView==='timeline')drawTLEdges();
+  if(curView==='map')buildMap();
+});
+buildGraph();
+
+// artifact capability (for daily scheduled republish)
+(async()=>{try{await window.claude?.use?.('artifact')}catch(e){}})();
+</script>
+</body>
+</html>
