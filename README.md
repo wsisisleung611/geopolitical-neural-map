@@ -6,12 +6,12 @@ An interactive briefing page that shows geopolitical stories as a connected netw
 
 ## Two versions
 
-| Version | Folder | Edition | What it has |
-| --- | --- | --- | --- |
-| Redesign | [`index.html`](index.html) | September 18, 2026 | World map and connections diagram on one page, light and dark themes, side panel for each story |
-| Original | [`original/index.html`](original/index.html) | December 30, 2026 | Dark interface with three tabs: Neural Graph, Timeline and World Map |
+| Version | File | What it has |
+| --- | --- | --- |
+| Redesign | [`index.html`](index.html) | World map and connections diagram on one page, light and dark themes, side panel for each story |
+| Original | [`original/index.html`](original/index.html) | Dark interface with three tabs: Neural Graph, Timeline and World Map |
 
-The live page linked above is the original version. The copy here also fixes unescaped apostrophes in the story text that stopped the page's script from running.
+Both read the same stories from [`stories.js`](stories.js), currently the December 30, 2026 edition. The live page linked above is an earlier copy of the original version, so its stories differ from the ones here.
 
 ## Run it
 
@@ -26,10 +26,20 @@ Then visit http://localhost:8000 for the redesign or http://localhost:8000/origi
 ## How it works
 
 - Plain HTML, CSS and JavaScript, with SVG for the drawing.
-- Stories live in the `NODES` array inside each page. Links between them are in `EDGES`, and map positions are in `GEO`.
+- Stories live in the `NODES` array in `stories.js`. Links between them are in `EDGES`, and map positions are in `GEO`.
 - The redesign loads its land outline from `map-land.js` and projects story coordinates with the Equal Earth formula.
 - The redesign loads the Figtree font from Google Fonts and falls back to system fonts offline.
 
+## Updating the stories
+
+Edit `stories.js` only. For every update:
+
+1. Set `DIGEST_DATE`. The page headers read it.
+2. Rewrite the stories and give each one its sources in `src`.
+3. Open each source and check names, dates, figures and quotes against it.
+4. Use no em dashes, and write long text inside backticks so apostrophes cannot break the script.
+5. Run `node --check stories.js`, then open both pages.
+
 ## About the content
 
-Each edition is a snapshot from its date. The story text carries no source links, so check it before relying on it.
+Each edition is a snapshot from its date, and every story links to its sources. "What happened" and "Numbers to know" are reported facts. "Why it matters" is analysis. The December 30, 2026 edition was compared with web search results, but the linked articles have not yet been opened and checked line by line.
