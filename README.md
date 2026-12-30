@@ -1,6 +1,6 @@
 # Geopolitical Neural Map
 
-An interactive briefing page that shows geopolitical stories as a connected network instead of a list of headlines. Each story has a place on the map, an urgency level and links to the other stories it touches.
+A weekly world briefing you can click through. Each of the 24 stories has an urgency level, its sources and links to related stories, and most have a place on the map.
 
 **Live page:** https://claude.ai/artifact/BJtzfvJjrkZhbrGEZBvBwQ
 
