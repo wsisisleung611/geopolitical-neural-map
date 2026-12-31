@@ -1,6 +1,6 @@
 # Geopolitical Neural Map
 
-A weekly world briefing you can click through. Each of the 24 stories has an urgency level, its sources and links to related stories, and most have a place on the map.
+A daily world briefing you can click through. Each of the 24 stories has an urgency level, its sources and links to related stories, and most have a place on the map.
 
 **Live page:** https://claude.ai/artifact/BJtzfvJjrkZhbrGEZBvBwQ
 
@@ -11,7 +11,7 @@ A weekly world briefing you can click through. Each of the 24 stories has an urg
 | Redesign | [`index.html`](index.html) | World map and connections diagram on one page, light and dark themes, side panel for each story |
 | Original | [`original/index.html`](original/index.html) | Dark interface with three tabs: Neural Graph, Timeline and World Map |
 
-Both read the same stories from [`stories.js`](stories.js), currently the December 30, 2026 edition. The live page linked above is an earlier copy of the original version, so its stories differ from the ones here.
+Both read the same stories from [`stories.js`](stories.js), currently the December 31, 2026 edition. The live page linked above is a copy of the redesign and is refreshed every morning at 06:43 Bangkok time.
 
 ## Run it
 
@@ -32,7 +32,7 @@ Then visit http://localhost:8000 for the redesign or http://localhost:8000/origi
 
 ## Updating the stories
 
-Edit `stories.js` only. For every update:
+Edit `stories.js` only, then publish the same edition to the live page so the two stay in step. Never replace a newer edition with an older one. For every update:
 
 1. Set `DIGEST_DATE`. The page headers read it.
 2. Rewrite the stories and give each one its sources in `src`.
@@ -42,4 +42,4 @@ Edit `stories.js` only. For every update:
 
 ## About the content
 
-Each edition is a snapshot from its date, and every story links to its sources. "What happened" and "Numbers to know" are reported facts. "Why it matters" is analysis. The December 30, 2026 edition was compared with web search results, but the linked articles have not yet been opened and checked line by line.
+Each edition is a snapshot from its date, and every story links to its sources. "What happened" and "Numbers to know" are reported facts. "Why it matters" is analysis. For the December 31, 2026 edition, at least one linked article per story was opened and its main facts checked. A few linked pages could not be opened and rest on their headlines.
