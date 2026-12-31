@@ -32,11 +32,11 @@ const NODES=[
 
   {id:'sea2',label:'Thailand-Iran Row:\nMahan Air Flights Halted',region:'sea',size:17,hub:false,urgency:4,
    title:`Iran Criticizes Thailand After a Phuket Repatriation Flight Is Cancelled`,
-   what:`Thailand suspended Mahan Air's landing rights on December 18, citing safety concerns over the airline's manuals. A December 24 flight to take Iranian travellers home from Phuket was then cancelled. Iran's ambassador accused Thailand of giving in to US pressure. US Treasury Secretary Scott Bessent said Washington worked with Thailand to ground the flights.`,
+   what:`Thailand suspended Mahan Air's landing rights on December 12, citing safety concerns over the airline's manuals. A December 24 flight to take Iranian travellers home from Phuket was then cancelled. Iran's ambassador accused Thailand of giving in to US pressure. US Treasury Secretary Scott Bessent said Washington worked with Thailand to ground the flights.`,
    why:`Thailand is being drawn into US pressure on Iran while it negotiates with Washington over tariffs. The case shows how sanctions can reach Thai airports and tourism.`,
-   data:`Booked on the cancelled flight: 294. Already at the airport: about 100. Landing rights suspended: December 18.`,
+   data:`Booked on the cancelled flight: 294. Already at the airport: about 100. Landing rights suspended: December 12.`,
    term:{word:'تحریم',roman:'tahrim',meaning:`Sanctions (Persian).`},
-   src:[['The Nation: Iran criticizes Thailand','https://www.nationthailand.com/news/general/40075243'],['Khaosod English: US Treasury claims a role','https://www.khaosodenglish.com/news/international/2026/12/30/us-treasury-claims-role-in-grounding-flight-from-phuket-to-tehran/'],['Business Recorder: US and Iran trade accusations','https://www.brecorder.com/news/40456026/us-iran-trade-accusations-over-thailand-tourists']]},
+   src:[['The Nation: Iran criticizes Thailand','https://www.nationthailand.com/news/general/40075243'],['The National: permits suspended December 12','https://www.thenationalnews.com/news/gulf/2026/12/30/us-action-strands-irgc-linked-holidaymakers-at-thai-airport/'],['Khaosod English: US Treasury claims a role','https://www.khaosodenglish.com/news/international/2026/12/30/us-treasury-claims-role-in-grounding-flight-from-phuket-to-tehran/'],['Business Recorder: US and Iran trade accusations','https://www.brecorder.com/news/40456026/us-iran-trade-accusations-over-thailand-tourists']]},
 
   {id:'sea3',label:'Myanmar: Rebels Skip\nJunta Peace Talks',region:'sea',size:14,hub:false,urgency:3,
    title:`Major Rebel Armies Stay Away From Myanmar's Peace Talks as Drones Hit Two Venues`,
@@ -192,11 +192,11 @@ const NODES=[
 
   {id:'gl1',label:'Oil Slips to $89:\nGlut Beats Hormuz Fear',region:'global',size:20,hub:true,urgency:4,
    title:`Oil Slips Below $90 Despite Tanker Attacks in the Gulf`,
-   what:`Brent settled at $89.37 a barrel on December 29, down 0.87%, and US crude at $78.93. US crude stocks rose by 8.5 million barrels in the week to December 25, according to industry figures, when analysts had expected a small fall.`,
+   what:`Brent settled at $89.37 a barrel on December 29, down 0.87%, and US crude at $78.93. Brent fell further to $87.03 on December 30. US crude stocks rose by 8.5 million barrels in the week to December 25, according to industry figures, when analysts had expected a small fall.`,
    why:`Cheaper oil helps Thailand, a large net importer, hold down inflation. Prices could jump if Hormuz closes or fighting between the US and Iran restarts.`,
-   data:`Brent: $89.37. US crude: $78.93. US stocks: up 8.5 million barrels.`,
+   data:`Brent: $89.37 on December 29, $87.03 on December 30. US crude: $78.93 on December 29. US stocks: up 8.5 million barrels.`,
    term:{word:'Contango',roman:'kon-TANG-goh',meaning:`When oil for later delivery costs more than oil today, often a sign of ample supply.`},
-   src:[['The Nation: Brent below $90','https://www.nationthailand.com/news/world/40075221']]},
+   src:[['The Nation: Brent below $90','https://www.nationthailand.com/news/world/40075221'],['Rigzone: December 30 prices','https://www.rigzone.com/news/oil_slides_as_us_crude_stockpiles_surge-30-dec-2026-185440-article']]},
 
   {id:'gl2',label:'Cuba Strike Splits\nAllies and Rivals',region:'global',size:16,hub:false,urgency:4,
    title:`The Cuba Strike Splits the EU and Draws Condemnation From UN Experts`,
