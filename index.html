@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Geopolitical Neural Map</title>
-<meta name="claude:search" content="A weekly world briefing map of about two dozen geopolitical stories. A world map shows where each story sits, with bigger red dots for the most urgent, and a connections diagram groups the stories by region and draws the links between them when you pick one. Tapping any story opens a side panel with what happened, why it matters, key numbers and a word to learn. Also called a news map, briefing board or world situation map.">
+<meta name="claude:search" content="A world briefing map of about two dozen geopolitical stories. A world map shows where each story sits, with bigger red dots for the most urgent, and a connections diagram groups the stories by region and draws the links between them when you pick one. Tapping any story opens a side panel with what happened, why it matters, key numbers and a word to learn. Also called a news map, briefing board or world situation map.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
 <style>
@@ -102,7 +102,7 @@ footer.band{color:var(--mute);font-size:14px;padding-top:0}
 <body>
 <header class="band"><div class="wrap">
   <p class="brand">Geopolitical Neural Map</p>
-  <h1 id="ttl">This week's big picture</h1>
+  <h1 id="ttl">The big picture</h1>
   <p class="meta" id="meta">Loading the latest stories.</p>
   <div class="row"><button class="btn" id="themeBtn" type="button">Read the big picture</button></div>
 </div></header>
@@ -115,7 +115,7 @@ footer.band{color:var(--mute);font-size:14px;padding-top:0}
       <button class="btn ghost" type="button" id="vAsia" aria-pressed="false">Asia and Pacific</button>
     </div>
   </div>
-  <div id="mapbox"><svg id="map" role="img" aria-label="World map of this week's stories"></svg></div>
+  <div id="mapbox"><svg id="map" role="img" aria-label="World map of the stories"></svg></div>
   <ul class="key">
     <li><span class="dot u5" style="width:16px;height:16px"></span>Most urgent</li>
     <li><span class="dot u4" style="width:13px;height:13px"></span>High</li>
@@ -128,14 +128,14 @@ footer.band{color:var(--mute);font-size:14px;padding-top:0}
   <p class="sub">Grouped by region, closest to Thailand first. Faint lines are the strongest links. Pick a story to light up everything it touches.</p>
   <div id="net">
     <svg id="netsvg" aria-hidden="true"></svg>
-    <button class="themecard" type="button" id="themeCard"><small>This week's theme</small><span id="themeLbl">Theme</span><i></i></button>
+    <button class="themecard" type="button" id="themeCard"><small>The theme</small><span id="themeLbl">Theme</span><i></i></button>
     <div class="col" id="colL"></div>
     <div class="lane"></div>
     <div class="col" id="colR"></div>
   </div>
 </div></section>
 
-<footer class="band"><div class="wrap"><p id="foot">Refreshed weekly.</p></div></footer>
+<footer class="band"><div class="wrap"><p id="foot"></p></div></footer>
 
 <aside id="panel" aria-label="Story details" aria-hidden="true">
   <div class="top"><div id="ptag"></div><button class="btn ghost" type="button" id="xbtn">Close</button></div>
@@ -147,7 +147,6 @@ footer.band{color:var(--mute);font-size:14px;padding-top:0}
   <h4>Sources</h4><ul class="src" id="psrc"></ul>
   <h4>Linked stories</h4><div class="chips" id="pchips"></div>
 </aside>
-
 <script src="stories.js"></script>
 <script src="map-land.js"></script>
 <script>
@@ -183,7 +182,7 @@ $('themeLbl').textContent=full(THEME);
   const m=$('meta');m.textContent='';
   m.append('Stories as of ',Object.assign(el('b'),{textContent:DIGEST_DATE}),'. '+STORIES.length+' stories, '+u5+' marked most urgent. Every story links to its sources, '+SOURCES+' in all. ');
   if(days>8)m.append(el('span','stale','This edition is '+days+' days old.'));
-  $('foot').textContent='Stories as of '+DIGEST_DATE+'. Open any story for its sources. The map is refreshed once a week.';
+  $('foot').textContent='Stories as of '+DIGEST_DATE+'. Open any story for its sources.';
 }
 
 // ══ MAP ══

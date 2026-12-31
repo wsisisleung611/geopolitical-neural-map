@@ -540,7 +540,7 @@ function makeTCard(n){
   const card=document.createElement('div');
   card.className='tcard';card.dataset.id=n.id;
   card.style.borderLeftColor=c(n.region);
-  card.innerHTML=`<div class="tcard-lbl"><span class="tc-dot" style="background:${c(n.region)}"></span><span>${n.label.replace(/\n/g,' ')}</span></div><div class="tcard-data">${n.data.split('.')[0]}.</div>`;
+  card.innerHTML=`<div class="tcard-lbl"><span class="tc-dot" style="background:${c(n.region)}"></span><span>${n.label.replace(/\n/g,' ')}</span></div><div class="tcard-data">${n.data.split(/\.(?:\s|$)/)[0]}.</div>`;
   card.addEventListener('click',()=>selectNode(n.id));
   return card;
 }

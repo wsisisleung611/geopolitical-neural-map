@@ -1,6 +1,6 @@
 # Geopolitical Neural Map
 
-A weekly world briefing you can click through. Each of the 24 stories has an urgency level, its sources and links to related stories, and most have a place on the map.
+A world briefing you can click through. Each of the 24 stories has an urgency level, its sources and links to related stories, and most have a place on the map.
 
 **Live page:** https://claude.ai/artifact/BJtzfvJjrkZhbrGEZBvBwQ
 
@@ -11,7 +11,7 @@ A weekly world briefing you can click through. Each of the 24 stories has an urg
 | Redesign | [`index.html`](index.html) | World map and connections diagram on one page, light and dark themes, side panel for each story |
 | Original | [`original/index.html`](original/index.html) | Dark interface with three tabs: Neural Graph, Timeline and World Map |
 
-Both read the same stories from [`stories.js`](stories.js), currently the December 30, 2026 edition. The live page linked above is an earlier copy of the original version, so its stories differ from the ones here.
+Both read the same stories from [`stories.js`](stories.js). The ones here are a sample edition from December 31, 2026. The live page uses the redesign and is refreshed every morning, Bangkok time, so open it for current news.
 
 ## Run it
 
@@ -42,4 +42,4 @@ Edit `stories.js` only. For every update:
 
 ## About the content
 
-Each edition is a snapshot from its date, and every story links to its sources. "What happened" and "Numbers to know" are reported facts. "Why it matters" is analysis. The December 30, 2026 edition was compared with web search results, but the linked articles have not yet been opened and checked line by line.
+Each edition is a snapshot from its date, and every story links to its sources. "What happened" and "Numbers to know" are reported facts. "Why it matters" is analysis. The main claims in the December 31, 2026 edition were compared with web search results and corrected where they differed. The linked articles have not been opened and checked line by line.
